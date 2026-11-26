@@ -55,6 +55,9 @@ let accumulator = 0;
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
+    // Its pixels are read back. A page served from another origin than the game's files, such as a sandboxed frame,
+    // can only read them when the image comes with CORS.
+    image.crossOrigin = 'anonymous';
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('ground-map.png did not load'));
     image.src = url;
