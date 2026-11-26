@@ -22,30 +22,79 @@
     {
       "slot": "Pro-am car",
       "artist": "Bricchi Games",
-      "work": "Retro Car With Interior (PSX asset)",
+      "work": "Retro Car With Interior (PSX asset), model and textures",
       "url": "https://bricchi-games.itch.io/retro-car-with-interior",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "AE86 model",
-      "artist": "raddysa71arxi",
-      "work": "1986 Toyota Sprinter Trueno AE86 From Initial D",
-      "url": "https://www.cgtrader.com/free-3d-models/car/antique-car/1986-toyota-sprinter-trueno-ae86-from-initial-d",
-      "license": "CGTrader Royalty Free"
+      "slot": "S13 model",
+      "artist": "bagged_ls (lstance)",
+      "work": "1992 Nissan Silvia S13",
+      "url": "https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "Laurel model",
+      "artist": "Okopchi",
+      "work": "Nissan laurel c32",
+      "url": "https://sketchfab.com/3d-models/nissan-laurel-c32-ae7e2f7f60d3489a94ce7a9ebb1f958a",
+      "license": "CC-BY-4.0"
     },
     {
       "slot": "R32 model",
-      "artist": "13lue",
+      "artist": "Blue3D (Blueberry12)",
       "work": "Nissan Skyline R32 GTR",
-      "url": "https://www.cgtrader.com/free-3d-models/car/sport-car/nissan-skyline-r32-gtr-d4a3090d-61b3-4e1b-881b-9008ea7b7880",
-      "license": "CGTrader Royalty Free"
+      "url": "https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "240Z model",
+      "artist": "danok98",
+      "work": "Nissan 240z Rocket Bunny",
+      "url": "https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "350Z model",
+      "artist": "Blue3D (Blueberry12)",
+      "work": "Nissan 350Z",
+      "url": "https://sketchfab.com/3d-models/nissan-350z-0b6b898a28364c389b0ac82e9b476f1a",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "MX-5 model",
+      "artist": "Ricy (ngon_3d)",
+      "work": "1990 Mazda Miata NA",
+      "url": "https://sketchfab.com/3d-models/1990-mazda-miata-na-7acee5044310499f85df631b203227b5",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "FD model",
+      "artist": "Jiaxing (saitoyang)",
+      "work": "Mazda RX-7",
+      "url": "https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43",
+      "license": "CC-BY-4.0"
     },
     {
       "slot": "E30 model",
-      "artist": "fadhilelouali6",
-      "work": "M3 e30",
-      "url": "https://www.cgtrader.com/3d-models/car/sport-car/m3-e30",
-      "license": "CGTrader Royalty Free"
+      "artist": "Martin Trafas (TinoD2)",
+      "work": "[FREE] BMW M3 E30",
+      "url": "https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "E36 model",
+      "artist": "Martin Trafas (TinoD2)",
+      "work": "BMW E36 M3",
+      "url": "https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slot": "240 model",
+      "artist": "Libau Media (robinmikart)",
+      "work": "Volvo 240 styled sedan car downloadable",
+      "url": "https://sketchfab.com/3d-models/volvo-240-styled-sedan-car-downloadable-66697669831b47cea7874fc8c4544e74",
+      "license": "CC-BY-4.0"
     },
     {
       "slot": "Track",
@@ -62,16 +111,23 @@
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "Car and road graphics",
-      "artist": "Matapao",
-      "work": "derby01",
-      "url": "https://github.com/matapao/derby01",
-      "license": "MIT"
+      "slot": "Fonts",
+      "artist": "Indian Type Foundry",
+      "work": "Teko",
+      "url": "https://github.com/googlefonts/teko",
+      "license": "OFL-1.1"
+    },
+    {
+      "slot": "Fonts",
+      "artist": "Omnibus-Type",
+      "work": "Saira Semi Condensed",
+      "url": "https://github.com/Omnibus-Type/Saira",
+      "license": "OFL-1.1"
     }
   ],
   "back": [
     "A drifting game: get the car sideways, hold the slide and chain the points.",
-    "Pick a Pro-am build, an AE86, an R32 or an E30, in stock trim or drift styling.",
+    "Pick from eleven cars, from an S13 and an R32 to a Volvo 240, in stock trim or drift styling.",
     "The wider and faster the slide, the more it scores, and the multiplier climbs while you hold it.",
     "Drive from behind, from the bonnet, or from the driver's seat with the wheel turning in your hands.",
     "Play with keys or touch, with the phone held sideways."

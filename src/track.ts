@@ -1,5 +1,5 @@
 import { lerp, TAU } from './math';
-import { CENTRELINE, KERB_STROKES, LAP_DIRECTION, photoX, photoZ, START_LINE_CP, WIDTH_PER_PX } from './track-data';
+import { CENTRELINE, KERB_STROKES, LAP_DIRECTION, mapX, mapZ, START_LINE_CP, WIDENINGS, WIDTH_PER_PX } from './track-data';
 
 export type Vec2 = [x: number, z: number];
 
@@ -30,7 +30,7 @@ const SAMPLES_PER_SPAN = 24;
 export const track = buildTrack();
 
 function buildTrack(): Track {
-  const controls = CENTRELINE.map(([x, y, w]) => ({ x: photoX(x), z: photoZ(y), w: w * WIDTH_PER_PX }));
+  const controls = CENTRELINE.map(([x, y, w]) => ({ x: mapX(x), z: mapZ(y), w: w * WIDTH_PER_PX }));
   const nCP = controls.length;
   const fine: { x: number; z: number; w: number; cp: number }[] = [];
 
@@ -204,6 +204,50 @@ export function stationRange(from: number, to: number): number[] {
   return stations;
 }
 
+// The 2021 widening: extra asphalt beyond the edge at each station, on the right (-1) and the left (1).
+const wider = { [-1]: new Float32Array(track.N), [1]: new Float32Array(track.N) } as Record<number, Float32Array>;
+for (const run of WIDENINGS) {
+  const into = wider[run.side < 0 ? -1 : 1];
+  const first = stationAt(run.from);
+  const count = Math.round(((run.extra.length - 1) * run.step) / track.step);
+  for (let k = 0; k <= count; k++) {
+    const sample = (k * track.step) / run.step;
+    const a = Math.floor(sample);
+    const extra = lerp(run.extra[a] ?? 0, run.extra[a + 1] ?? 0, sample - a);
+    const i = (first + k) % track.N;
+    into[i] = Math.max(into[i], extra);
+  }
+}
+
+/** How much wider the asphalt runs at station `i` on `side` (-1 or 1), metres. */
+export const wideningAt = (i: number, side: number): number => wider[side < 0 ? -1 : 1][i];
+
+/** A point beyond the asphalt's real edge, widening and all, at station `i`. */
+export const outerEdgePoint = (i: number, side: number, extra = 0): Vec2 => edgePoint(i, side, wideningAt(i, side) + extra);
+
+/**
+ * Calls `visit` for each widened stretch: its side, its stations, and the outline from just inside the old edge out to
+ * `reach` metres past the new one, ready to fill.
+ */
+export function forEachWidening(reach: number, visit: (side: number, stations: number[], outline: Vec2[]) => void): void {
+  const n = track.N;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      if (wideningAt(i, side) < 0.02 || wideningAt((i - 1 + n) % n, side) >= 0.02) continue;
+      const stations = [(i - 1 + n) % n];
+      for (let k = i; stations.length <= n; k = (k + 1) % n) {
+        stations.push(k);
+        if (wideningAt(k, side) < 0.02) break;
+      }
+      const outline = [
+        ...stations.map((station) => edgePoint(station, side, -0.15)),
+        ...stations.map((station) => outerEdgePoint(station, side, reach)).reverse(),
+      ];
+      visit(side, stations, outline);
+    }
+  }
+}
+
 export interface Kerb {
   side: number;
   i0: number;
@@ -211,7 +255,7 @@ export interface Kerb {
 }
 
 const kerbs: Kerb[] = KERB_STROKES.map((stroke) => {
-  const hits = stroke.map(([x, y]) => nearestOnTrack(photoX(x), photoZ(y)));
+  const hits = stroke.map(([x, y]) => nearestOnTrack(mapX(x), mapZ(y)));
   const side = Math.sign(hits.reduce((sum, hit) => sum + hit.lat, 0)) || 1;
   const n = track.N;
   const first = hits[0].i;

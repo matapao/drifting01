@@ -1,18 +1,18 @@
 import { clamp, pick, rand, seededRandom, TAU } from './math';
 import type { SurfaceKind } from './state';
-import { edgePoint, forEachKerb, track } from './track';
+import { edgePoint, forEachKerb, forEachWidening, track, wideningAt, type Vec2 } from './track';
 import {
   EDGE_LINE_COLOUR,
   GROUND_COLOURS,
+  LAP_DIRECTION,
   MAP_D,
   MAP_W,
+  mapX,
+  mapZ,
   MASK_SCALE,
   ORIGIN_X,
   ORIGIN_Z,
   PAINT_SCALE,
-  photoX,
-  photoZ,
-  LAP_DIRECTION,
   SIDE_ROAD,
   START_LINE_CP,
 } from './track-data';
@@ -56,6 +56,14 @@ function strokeCentreline(ctx: CanvasRenderingContext2D, scale: number, widen = 
   }
 }
 
+/** Fills a closed outline of world points, `to` taking each into the canvas's pixels. */
+function fillOutline(ctx: CanvasRenderingContext2D, outline: Vec2[], to: (x: number, z: number) => [number, number]): void {
+  ctx.beginPath();
+  outline.forEach(([x, z], i) => (i ? ctx.lineTo(...to(x, z)) : ctx.moveTo(...to(x, z))));
+  ctx.closePath();
+  ctx.fill();
+}
+
 /** Rasterises the track into the surface mask and keeps the ground map's pixels for lookups. */
 export function buildMask(groundMap: HTMLImageElement): void {
   const canvas = document.createElement('canvas');
@@ -64,13 +72,15 @@ export function buildMask(groundMap: HTMLImageElement): void {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, MASK_W, MASK_H);
-  ctx.strokeStyle = 'rgb(0,0,255)';
-  strokeCentreline(ctx, MASK_SCALE, 7);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = 'rgb(255,0,0)';
-  strokeCentreline(ctx, MASK_SCALE, 0);
-  ctx.globalCompositeOperation = 'source-over';
   const toMask = (x: number, z: number): [number, number] => [(x + ORIGIN_X) * MASK_SCALE, (z + ORIGIN_Z) * MASK_SCALE];
+  ctx.strokeStyle = ctx.fillStyle = 'rgb(0,0,255)';
+  strokeCentreline(ctx, MASK_SCALE, 7);
+  forEachWidening(3.5, (_side, _stations, outline) => fillOutline(ctx, outline, toMask));
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = ctx.fillStyle = 'rgb(255,0,0)';
+  strokeCentreline(ctx, MASK_SCALE, 0);
+  forEachWidening(0, (_side, _stations, outline) => fillOutline(ctx, outline, toMask));
+  ctx.globalCompositeOperation = 'source-over';
   forEachKerb((inner, outer) => {
     ctx.beginPath();
     inner.forEach(([x, z], i) => (i ? ctx.lineTo(...toMask(x, z)) : ctx.moveTo(...toMask(x, z))));
@@ -160,9 +170,11 @@ export function paintGround(groundMap: HTMLImageElement): HTMLCanvasElement {
 
   const image = ctx.getImageData(0, 0, width, height);
   const px = image.data;
-  const forest = [46, 64, 38];
-  const grass = [93, 138, 58];
-  const paved = [156, 155, 150];
+  // As the club's photos show the ground round the track: grass that's green in the verges and gone to straw in
+  // places, grey-beige gravel and stone dust, and needles and moss under the trees.
+  const forest = [56, 60, 40];
+  const grass = [102, 114, 64];
+  const paved = [150, 146, 136];
   const noise = seededRandom(11);
   for (let i = 0; i < px.length; i += 4) {
     const r = px[i] / 255;
@@ -177,24 +189,25 @@ export function paintGround(groundMap: HTMLImageElement): HTMLCanvasElement {
   }
   ctx.putImageData(image, 0, 0);
 
-  // Soft patches, then fine speckle.
-  for (let i = 0; i < 900; i++) {
+  // Soft patches, then fine speckle: straw, darker green, bare earth.
+  const patches = ['rgba(60,82,36,0.22)', 'rgba(152,140,90,0.26)', 'rgba(112,96,70,0.14)'];
+  for (let i = 0; i < 1100; i++) {
     const x = Math.random() * width;
     const y = Math.random() * height;
-    const radius = rand(30, 140);
+    const radius = rand(30, 160);
     const patch = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    patch.addColorStop(0, Math.random() < 0.5 ? 'rgba(40,70,25,0.22)' : 'rgba(140,170,80,0.16)');
+    patch.addColorStop(0, pick(patches));
     patch.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = patch;
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
-  const speckle = ['rgba(30,60,20,0.5)', 'rgba(120,160,70,0.5)', 'rgba(80,120,45,0.5)', 'rgba(170,168,160,0.35)'];
+  const speckle = ['rgba(52,66,30,0.5)', 'rgba(150,140,92,0.5)', 'rgba(96,110,56,0.5)', 'rgba(176,172,162,0.4)', 'rgba(90,78,60,0.4)'];
   for (let i = 0; i < width * height * 0.006; i++) {
     ctx.fillStyle = pick(speckle);
     ctx.fillRect(Math.random() * width, Math.random() * height, 2, 2);
   }
 
-  const sideRoad = SIDE_ROAD.map(([x, y]): [number, number] => [photoX(x), photoZ(y)]);
+  const sideRoad = SIDE_ROAD.map(([x, y]): [number, number] => [mapX(x), mapZ(y)]);
   const strokeSideRoad = (lineWidth: number, style: string, dash?: number[]) => {
     ctx.save();
     ctx.strokeStyle = style;
@@ -212,19 +225,30 @@ export function paintGround(groundMap: HTMLImageElement): HTMLCanvasElement {
   strokeSideRoad(7, GROUND_COLOURS.road);
   strokeSideRoad(0.12, 'rgba(232,196,64,0.9)', [3, 3]);
 
-  ctx.strokeStyle = GROUND_COLOURS.road;
+  // The old asphalt, worn light grey, and the black of the 2021 widening beside it.
+  ctx.strokeStyle = GROUND_COLOURS.track;
   strokeCentreline(ctx, scale, 0);
+  const toCanvas = (x: number, z: number): [number, number] => [toX(x), toZ(z)];
+  ctx.fillStyle = GROUND_COLOURS.fresh;
+  forEachWidening(0, (_side, _stations, outline) => fillOutline(ctx, outline, toCanvas));
 
   paintAsphaltWear(ctx, width, height, toX, toZ);
 
+  // The painted edge line, gone where the asphalt was widened past it.
   ctx.lineWidth = 0.18 * scale;
   ctx.strokeStyle = EDGE_LINE_COLOUR;
   for (const side of [-1, 1]) {
     ctx.beginPath();
+    let drawing = false;
     for (let i = 0; i <= track.N; i++) {
-      const [x, z] = edgePoint(i % track.N, side);
-      if (i) ctx.lineTo(toX(x), toZ(z));
-      else ctx.moveTo(toX(x), toZ(z));
+      const station = i % track.N;
+      const [x, z] = edgePoint(station, side);
+      if (wideningAt(station, side) > 0.05) drawing = false;
+      else if (drawing) ctx.lineTo(toX(x), toZ(z));
+      else {
+        ctx.moveTo(toX(x), toZ(z));
+        drawing = true;
+      }
     }
     ctx.stroke();
   }
@@ -352,8 +376,10 @@ function paintAsphaltWear(
         for (let k = -entry; k <= exit; k += 2) {
           const i = (apex + k + N) % N;
           const t = k < 0 ? -k / entry : k / exit;
-          const share = clip + ((k < 0 ? -enter : -leave) - clip) * t ** 1.6 - outward;
-          const lateral = clamp((share * HW[i] + shift) * inside + wheel, -HW[i] + 0.15, HW[i] - 0.15);
+          // Out wide, the line runs onto the widening where there is one.
+          const wide = 1 + wideningAt(i, -inside) / HW[i];
+          const share = clip + ((k < 0 ? -enter : -leave) * wide - clip) * t ** 1.6 - outward;
+          const lateral = clamp((share * HW[i] + shift) * inside + wheel, -HW[i] - wideningAt(i, -1) + 0.15, HW[i] + wideningAt(i, 1) - 0.15);
           if (k === -entry) wear.moveTo(...at(i, lateral));
           else wear.lineTo(...at(i, lateral));
         }
@@ -382,8 +408,9 @@ function paintAsphaltWear(
   road.width = width;
   road.height = height;
   const roadCtx = road.getContext('2d', { willReadFrequently: true })!;
-  roadCtx.strokeStyle = '#000';
+  roadCtx.strokeStyle = roadCtx.fillStyle = '#000';
   strokeCentreline(roadCtx, scale, 0);
+  forEachWidening(0, (_side, _stations, outline) => fillOutline(roadCtx, outline, (x, z) => [toX(x), toZ(z)]));
   wear.globalCompositeOperation = 'destination-in';
   wear.drawImage(road, 0, 0);
   road.width = road.height = 0;

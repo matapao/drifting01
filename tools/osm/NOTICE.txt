@@ -1,0 +1,14 @@
+kaupangerskogen.json is an extract of OpenStreetMap, as the Overpass API sent it on 4 November 2026 (database as of
+2026-11-04T21:50:21Z): every way, every multipolygon and every tagged node in the box 61.1997–61.2036 N,
+7.2040–7.2104 E, round Sogn Motorsportklubb's track at Kaupangerskogen, Sogndal (way 516158930, version 2). Only
+the contributors' user names and ids are left out, as in Geofabrik's public extracts. The query is in
+tools/ground-from-osm.mjs; `node tools/ground-from-osm.mjs --fetch` downloads it again.
+
+© OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/ — see https://www.openstreetmap.org/copyright.
+
+src/track-geometry.ts and src/assets/ground-map.png are made from this extract by tools/ground-from-osm.mjs, together
+with Kartverket's laser scan round the track (© Kartverket, CC BY 4.0; see tools/kartverket/NOTICE.txt), for the
+forest, and choices stated in that script. They are a Derivative Database of OpenStreetMap, and are available under the
+ODbL 1.0 too, not under the MIT licence that covers the game's code. Wherever the game shows them, it credits
+"© OpenStreetMap contributors" with a link to https://www.openstreetmap.org/copyright.

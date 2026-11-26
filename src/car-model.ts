@@ -1,7 +1,8 @@
 import {
   Box3,
   BoxGeometry,
-  type BufferGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CircleGeometry,
   Color,
   DoubleSide,
@@ -18,11 +19,17 @@ import {
   Vector3,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import carEmissiveUrl from './assets/car/car-emissive.png';
 import carPaintBaseUrl from './assets/car/car-paint-base.jpg';
 import carPaintMaskUrl from './assets/car/car-paint-mask.png';
 import carModelUrl from './assets/car/retro-car.fbx?url';
-import { type Finish, loadPackedCar, type PackedCar } from './car-pack';
+import { CAGE_HOOP, columnTach, fittedCabin, type Gauge, type Glasshouse, glasshouseOf, rollCage } from './car-cabin';
+import { carEnv, FINISHES } from './car-finish';
+import { type CarFit, type FitWish, fitCar, profileOf, type WheelProfile, type WheelSize } from './car-fit';
+import { type Dials, makeDials } from './car-gauges';
+import { lampFinishes, setBrakeLamps } from './car-lamps';
+import { type Finish, loadPackedCar, type PackedCar, type PackedMesh } from './car-pack';
 import {
   aeroParts,
   bannerGlass,
@@ -33,15 +40,18 @@ import {
   type CarBox,
   type CarStyle,
   driftFinishes,
+  driftLookOf,
   type Livery,
   LIVERY_PARS,
   LIVERY_VERTEX,
   liveryUniforms,
   paintLivery,
 } from './car-style';
+import { driftWheel } from './car-wheels';
 import { carById, type CarShape, type CarSpec, RETRO_SHAPE } from './cars';
 import { clamp, lerp } from './math';
 import { CAR, useCar } from './physics';
+import { carShadow } from './car-shadow';
 import { scene } from './stage';
 import { car, controls, store } from './state';
 import { heightAt, slopeAt } from './terrain';
@@ -52,23 +62,49 @@ const CAR_LENGTH = 4.73;
 /** Steering wheel turns per front wheel turn: a quick rack, about one and a half turns to full lock. */
 const STEERING_RATIO = 9;
 
-/** The drift look sits lower, on spacers. */
-const DRIFT_DROP = 0.035;
-const DRIFT_SPACER = [0.025, 0.035];
+/** The front wheels turn this share of the physics' steer angle, at most. */
+const STEER_SHOWN = 0.85;
+
+/** The drift look's tyres are this much smaller in radius than the model's: low tyres on bigger rims. */
+const DRIFT_TYRE = 0.01;
+
+/**
+ * What each look asks of the car, before the fit cuts it back to what clears the bodywork: the drift look sits
+ * lower on spacers with the fronts cambered in hard, and both lean in corners and pitch under the pedals.
+ */
+const STOCK_WISH: FitWish = { drop: 0, spacer: [0, 0], camber: [0, 0], roll: 0.045, pitch: 0.03, steer: CAR.maxLock * STEER_SHOWN };
+const driftWish = (id: string): FitWish => ({
+  drop: 0.035,
+  spacer: [0.025, 0.035],
+  camber: [camberOf(id, 0, 1), camberOf(id, 2, 1)],
+  roll: 0.035,
+  pitch: 0.025,
+  steer: CAR.maxLock * STEER_SHOWN,
+});
+const NO_FIT: CarFit = { drop: 0, spacer: [0, 0], roll: 0.045, pitch: 0.03, shake: 0.012, steer: [STOCK_WISH.steer, STOCK_WISH.steer] };
 
 /** Stands in for every texture the FBX refers to: the paint material supplies its own. */
 const BLANK_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
-export const CAR_COLOURS: readonly (readonly [name: string, colour: number])[] = [
-  ['Signal white', 0xf1efe8],
-  ['Kerb red', 0xd23a2f],
-  ['Racing yellow', 0xf2c230],
-  ['Pine green', 0x2f6b4a],
-  ['Fjord blue', 0x2f5f9e],
-  ['Gunmetal', 0x4b5257],
-  ['Orange', 0xe8762c],
+/** The paints on offer; the metallic ones have flake in them. */
+export const CAR_COLOURS: readonly (readonly [name: string, colour: number, metallic: boolean])[] = [
+  ['Signal white', 0xf1efe8, false],
+  ['Kerb red', 0xd23a2f, false],
+  ['Racing yellow', 0xf2c230, false],
+  ['Pine green', 0x2f6b4a, true],
+  ['Fjord blue', 0x2f5f9e, true],
+  ['Gunmetal', 0x4b5257, true],
+  ['Orange', 0xe8762c, false],
+  ['Silver', 0xa9adb1, true],
 ];
+const isMetallic = (colour: number) => CAR_COLOURS.find(([, c]) => c === colour)?.[2] ?? false;
+
+/** The lower body of the two-tone cars in their stock look, in the colours they're modelled in. */
+const TWO_TONE: Record<string, { colour: number; metallic: boolean }> = {
+  s13: { colour: 0xa09a8f, metallic: true },
+  laurel: { colour: 0x7d655f, metallic: false },
+};
 
 let style: CarStyle = store.get<CarStyle>('style', 'stock') === 'drift' ? 'drift' : 'stock';
 export const carStyle = (): CarStyle => style;
@@ -142,8 +178,30 @@ async function loadCarAsset(): Promise<CarAsset> {
   };
   const wheels = ['L_Tire_front', 'R_Tire_Front', 'L_Tire_Back', 'R_Tire_Back'].map((name) => take(name)!);
   const steering = take('Steering_wheel');
-  const body = Object.values(parts).map((part) => ({ geo: part.geo, glass: part.glass, pos: new Vector3() }));
-  return { tex: { base, mask, emissive }, wheels, steering, body };
+  return { tex: { base, mask, emissive }, wheels, steering, body: [mergeBody(Object.values(parts))] };
+}
+
+/** The body's eighty-odd meshes as one, its paint first and its glass after, so it draws in two calls. */
+function mergeBody(parts: { geo: BufferGeometry; glass: boolean[] }[]): Part {
+  const sets: BufferGeometry[][] = [[], []];
+  for (const { geo, glass } of parts) {
+    const flat = geo.index ? geo.toNonIndexed() : geo;
+    const count = flat.attributes.position.count;
+    const groups = flat.groups.length ? flat.groups : [{ start: 0, count, materialIndex: 0 }];
+    for (const g of groups) {
+      const piece = new BufferGeometry();
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) {
+        const attribute = flat.attributes[name];
+        const array = attribute ? attribute.array.slice(g.start * size, (g.start + g.count) * size) : new Float32Array(g.count * size);
+        piece.setAttribute(name, new BufferAttribute(array, size));
+      }
+      sets[glass[g.materialIndex ?? 0] ? 1 : 0].push(piece);
+    }
+  }
+  const kept = sets.filter((set) => set.length);
+  const geo = mergeGeometries(kept.map((set) => mergeGeometries(set)), true);
+  geo.computeBoundingBox();
+  return { geo, glass: kept.map((set) => set === sets[1]), pos: new Vector3() };
 }
 
 /** The car's texture, tinted through a paint mask (and the livery), with brake lights that brighten via `lightsR`. */
@@ -161,6 +219,7 @@ function createPaintMaterial(asset: CarAsset, colour: number, livery: Livery | n
     emissiveIntensity: 1.1,
     roughness: 0.42,
     metalness: 0.15,
+    envMap: carEnv,
     side: DoubleSide,
   });
   material.userData.u = uniforms;
@@ -209,38 +268,7 @@ varying vec3 vObjPos;
   return material;
 }
 
-const glassMaterial = new MeshStandardMaterial({
-  color: 0x1b2833,
-  transparent: true,
-  opacity: 0.5,
-  roughness: 0.06,
-  metalness: 0.35,
-  depthWrite: false,
-  side: DoubleSide,
-});
-
-/** Finishes for the packed cars, shared by every build. Paint is made per build, in the chosen colour. */
-const FINISHES: Record<Exclude<Finish, 'paint'>, MeshStandardMaterial> = {
-  glass: glassMaterial,
-  lamp: new MeshStandardMaterial({ color: 0xd6dee4, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.2, depthWrite: false }),
-  tyre: new MeshStandardMaterial({ color: 0x161616, roughness: 0.92 }),
-  rim: new MeshStandardMaterial({ color: 0xb4b8bc, roughness: 0.35, metalness: 0.8 }),
-  chrome: new MeshStandardMaterial({ color: 0xd8dadc, roughness: 0.15, metalness: 1 }),
-  trim: new MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.3, side: DoubleSide }),
-  plastic: new MeshStandardMaterial({ color: 0x18191b, roughness: 0.8, side: DoubleSide }),
-  metal: new MeshStandardMaterial({ color: 0x6c7074, roughness: 0.5, metalness: 0.5, side: DoubleSide }),
-  carbon: new MeshStandardMaterial({ color: 0x1d2023, roughness: 0.35, metalness: 0.2, side: DoubleSide }),
-  light: new MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xfff6e0, emissiveIntensity: 0.25, roughness: 0.2 }),
-  tail: new MeshStandardMaterial({ color: 0x7a0e0e, emissive: 0xff2a1a, emissiveIntensity: 0.4, roughness: 0.3 }),
-  signal: new MeshStandardMaterial({ color: 0xd9861f, emissive: 0xff8a1a, emissiveIntensity: 0.2, roughness: 0.3 }),
-  disc: new MeshStandardMaterial({ color: 0x6b6e72, roughness: 0.45, metalness: 0.7 }),
-  caliper: new MeshStandardMaterial({ color: 0xb02a20, roughness: 0.4 }),
-  interior: new MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.9, side: DoubleSide }),
-  cage: new MeshStandardMaterial({ color: 0x8e9296, roughness: 0.45, metalness: 0.6, side: DoubleSide }),
-  plate: new MeshStandardMaterial({ color: 0xe9e7df, roughness: 0.6 }),
-  red: new MeshStandardMaterial({ color: 0xc0261d, roughness: 0.4 }),
-  bronze: new MeshStandardMaterial({ color: 0x7a5530, roughness: 0.35, metalness: 0.7 }),
-};
+const glassMaterial = FINISHES.glass;
 
 /**
  * The back of every wheel, closed: several models leave the inside of the rim open, so a wheel turned
@@ -251,8 +279,8 @@ const FINISHES: Record<Exclude<Finish, 'paint'>, MeshStandardMaterial> = {
 const WHEEL_BACK = {
   sidewall: new RingGeometry(0.68, 0.985, 40).rotateY(Math.PI / 2),
   plate: new CircleGeometry(0.685, 40).rotateY(Math.PI / 2),
-  rubber: new MeshStandardMaterial({ color: 0x161616, roughness: 0.92, side: DoubleSide }),
-  steel: new MeshStandardMaterial({ color: 0x232427, roughness: 0.7, metalness: 0.3, side: DoubleSide }),
+  rubber: FINISHES.tyre,
+  steel: new MeshStandardMaterial({ color: 0x232427, roughness: 0.7, metalness: 0.3, side: DoubleSide, envMap: carEnv }),
 };
 
 function closeWheel(wheel: Mesh, side: number): void {
@@ -273,7 +301,11 @@ function closeWheel(wheel: Mesh, side: number): void {
   wheel.add(sidewall, plate);
 }
 
-type CarVisual = { kind: 'retro'; asset: CarAsset } | { kind: 'packed'; car: PackedCar } | { kind: 'box' };
+/** A car's model, and what's measured from it once: its glasshouse, and its wheels and the skin round them. */
+type CarVisual =
+  | { kind: 'retro'; asset: CarAsset; wheels: WheelSize[]; skin: Float32Array }
+  | { kind: 'packed'; car: PackedCar; house: Glasshouse | null; roofed: boolean; wheels: WheelSize[]; skin: Float32Array }
+  | { kind: 'box' };
 
 /** Each car's model is fetched the first time it's picked, then kept. */
 const visuals = new Map<string, Promise<CarVisual>>();
@@ -293,8 +325,9 @@ const rig = {
   steerAxis: new Vector3(0, 0.3, -0.95).normalize(),
   /** Driver's eyes, in chassis space; null when the car has no cabin to sit in. */
   eye: null as Vector3 | null,
-  /** How far the body sits below where it was modelled. */
-  drop: 0,
+  /** How the wheels fit the arches in this look: drop, spacers, and how far the body leans and the fronts turn. */
+  fit: NO_FIT,
+  dials: null as Dials | null,
   glass: [glassMaterial] as MeshStandardMaterial[],
   /** Everything made for this build that the next one throws away. */
   owned: [] as { dispose(): void }[],
@@ -303,10 +336,71 @@ scene.add(rig.root);
 
 let cabinView = false;
 
+/** The points of the skin round the wheel arches: the paint, bumpers, trim and chrome a tyre could show through. */
+function skinOf(packed: PackedCar): Float32Array {
+  const { geometry, groups } = packed.body;
+  const position = geometry.attributes.position.array;
+  const index = geometry.index!.array;
+  const out: number[] = [];
+  for (const g of groups) {
+    if (g.kind !== 'paint' && g.kind !== 'paint2' && g.kind !== 'plastic' && g.kind !== 'trim' && g.kind !== 'chrome') continue;
+    for (let i = g.start; i < g.start + g.count; i++) out.push(position[index[i] * 3], position[index[i] * 3 + 1], position[index[i] * 3 + 2]);
+  }
+  return new Float32Array(out);
+}
+
+/** A roof over the cabin: skin up at the roof's height between the screens. An open car's cage is a roll bar. */
+function hasRoof(skin: Float32Array, house: Glasshouse): boolean {
+  for (let i = 0; i < skin.length; i += 3) {
+    const [x, y, z] = [skin[i], skin[i + 1], skin[i + 2]];
+    if (Math.abs(x) < 0.25 && y > house.roof - 0.04 && z < house.screenTop - 0.15 && z > house.backTop + 0.15) return true;
+  }
+  return false;
+}
+
+/** Each wheel's hub, radius and tread faces, from its tyre: the points out near the tread, not the hub's. */
+function wheelSize(mesh: PackedMesh, radius: number): WheelSize {
+  const [x, y, z] = mesh.origin;
+  const position = mesh.geometry.attributes.position.array;
+  let [lo, hi] = [Infinity, -Infinity];
+  for (let i = 0; i < position.length; i += 3) {
+    if (Math.hypot(position[i + 1], position[i + 2]) < radius * 0.9) continue;
+    lo = Math.min(lo, position[i]);
+    hi = Math.max(hi, position[i]);
+  }
+  const [a, b] = [Math.abs(x + lo), Math.abs(x + hi)];
+  return { x, y, z, radius, inner: Math.min(a, b), outer: Math.max(a, b), profile: profileOf(position, Math.sign(x) || 1) };
+}
+
 async function loadVisual(spec: CarSpec): Promise<CarVisual> {
-  if (spec.model) return { kind: 'packed', car: await loadPackedCar(spec.model, spec.id) };
+  if (spec.model) {
+    const packed = await loadPackedCar(spec.model, spec.id);
+    const house = glasshouseOf(glassPoints(packed));
+    const skin = skinOf(packed);
+    return {
+      kind: 'packed',
+      car: packed,
+      house: house.halfWidth ? house : null,
+      roofed: hasRoof(skin, house),
+      wheels: packed.wheelMeshes.map((mesh, i) => wheelSize(mesh, packed.wheels[i].radius)),
+      skin,
+    };
+  }
   try {
-    return { kind: 'retro', asset: await loadCarAsset() };
+    const asset = await loadCarAsset();
+    const skin: number[] = [];
+    for (const part of asset.body) {
+      const position = part.geo.attributes.position.array;
+      for (let i = 0; i < position.length; i++) skin.push(position[i]);
+    }
+    const wheels = asset.wheels.map(({ geo, pos }) => {
+      const box = geo.boundingBox!;
+      const radius = (box.max.y - box.min.y) / 2;
+      const [a, b] = [Math.abs(pos.x + box.min.x), Math.abs(pos.x + box.max.x)];
+      const profile = profileOf(geo.attributes.position.array, Math.sign(pos.x) || 1);
+      return { x: pos.x, y: pos.y, z: pos.z, radius, inner: Math.min(a, b), outer: Math.max(a, b), profile };
+    });
+    return { kind: 'retro', asset, wheels, skin: new Float32Array(skin) };
   } catch (err) {
     // The game still runs without the model, with a box for a car.
     console.warn('Car model failed, using a stand-in', err);
@@ -472,15 +566,16 @@ function windscreenOf(glass: number[]): [halfWidth: number, top: number] {
   return [halfWidth, top];
 }
 
-/** Puts a wheel on the car: a steering group at the hub, and inside it the wheel and caliper at their camber. */
-function mountWheel(i: number, at: Vector3, wheel: Mesh, hub: Mesh | null, drift: boolean): void {
+/**
+ * Puts a wheel on the car: a steering group at the hub, out on its spacer, and in it the wheel and brake leaning
+ * in at the top by `camber`.
+ */
+function mountWheel(i: number, at: Vector3, wheel: Mesh, hub: Mesh | null, camber: number): void {
   const group = new Group();
   group.position.copy(at);
+  group.position.x += Math.sign(at.x) * rig.fit.spacer[i < 2 ? 0 : 1];
   const tilt = new Group();
-  if (drift) {
-    group.position.x += Math.sign(at.x) * DRIFT_SPACER[i < 2 ? 0 : 1];
-    tilt.rotation.z = camberOf(visualId, i, at.x);
-  }
+  tilt.rotation.z = camber * Math.sign(at.x);
   group.add(tilt);
   closeWheel(wheel, at.x);
   tilt.add(wheel);
@@ -499,6 +594,7 @@ export function buildCar(colour: number): void {
   root.add(rig.body);
   rig.chassis = new Group();
   rig.body.add(rig.chassis);
+  root.add(carShadow());
   rig.wheels = [];
   rig.steerGroups = [];
   rig.steerWheel = null;
@@ -507,15 +603,16 @@ export function buildCar(colour: number): void {
   rig.owned.forEach((thing) => thing.dispose());
   rig.owned = [];
   rig.glass = [glassMaterial];
+  rig.dials = null;
   const drift = style === 'drift' && visual.kind !== 'box';
-  rig.drop = drift ? DRIFT_DROP : 0;
+  rig.fit = fitFor(drift);
 
   if (visual.kind === 'packed') {
-    const packed = visual.car;
+    const { car: packed, house, wheels } = visual;
     const glass = glassPoints(packed);
     const box = boxOfPacked(packed, glass);
     const livery = drift ? paintLivery(visualId, colour, box) : null;
-    const paint = bodyPaint(colour, livery, box);
+    const paint = bodyPaint(colour, isMetallic(colour), livery, box);
     rig.paint = paint;
     const finishes: Partial<Record<Finish, Material>> = {};
     if (drift && livery) {
@@ -527,28 +624,66 @@ export function buildCar(colour: number): void {
       rig.glass.push(banner);
       rig.owned.push(rim, cage, banner);
     }
-    const materials = (groups: PackedCar['body']['groups']) =>
-      groups.map((g) => (g.kind === 'paint' ? paint : (finishes[g.kind] ?? FINISHES[g.kind])));
-    const { body, interior, steer, wheelMeshes, hubs } = packed;
-    const shell = new Mesh(body.geometry, materials(body.groups));
-    shell.castShadow = true;
+    // A two-tone car's lower body keeps its own colour in the stock look; a drift build is resprayed in one.
+    const lower = TWO_TONE[visualId];
+    if (lower && !drift) {
+      const paint2 = bodyPaint(lower.colour, lower.metallic, null, box);
+      rig.owned.push(paint2);
+      finishes.paint2 = paint2;
+    }
+    const finishOf = (kind: Finish): Material =>
+      kind === 'paint' ? paint : kind === 'paint2' ? (finishes.paint2 ?? paint) : (finishes[kind] ?? FINISHES[kind]);
+    const materials = (groups: PackedCar['body']['groups'], own: Partial<Record<Finish, Material>> = {}) =>
+      groups.map((g) => own[g.kind] ?? finishOf(g.kind));
+    const add = (mesh: PackedMesh, parent: Group = rig.chassis) => {
+      const made = new Mesh(mesh.geometry, materials(mesh.groups));
+      parent.add(made);
+      return made;
+    };
+    const { body, wheelMeshes, hubs } = packed;
+    // The body's lamps wear faces drawn for this car.
+    const shell = new Mesh(body.geometry, materials(body.groups, lampFinishes(visualId, body)));
     rig.chassis.add(shell);
-    if (interior) rig.chassis.add(new Mesh(interior.geometry, materials(interior.groups)));
+    // A cabin made to fit if the model has none, a roll cage in the drift look, and the dials to read.
+    let { interior, steer } = packed;
+    const gauges: Gauge[] = [];
+    if (!interior && !steer && house) {
+      const cabin = fittedCabin(house, Boolean(packed.rightHand), drift);
+      ({ interior, steer } = cabin);
+      gauges.push(...cabin.gauges);
+      rig.owned.push(cabin.interior.geometry, cabin.steer.geometry);
+    }
+    if (interior) add(interior);
+    if (drift && house && !interior?.groups.some((g) => g.kind === 'cage')) {
+      const cage = rollCage(house, house.screen + CAGE_HOOP, visual.roofed);
+      rig.owned.push(cage.geometry);
+      add(cage);
+    }
     if (steer) {
       const hub = new Vector3(...steer.origin);
       rig.steerAxis = steeringAxis(steer.geometry.attributes.position.array);
       rig.steerWheel = new Group();
       rig.steerWheel.position.copy(hub);
-      rig.steerWheel.add(new Mesh(steer.geometry, materials(steer.groups)));
+      add(steer, rig.steerWheel);
       rig.chassis.add(rig.steerWheel);
       rig.eye = eyeFrom(hub, rig.steerAxis, box.height);
+      // A cabin of the model's own has no live dials; a drift build carries its tachometer on the column.
+      if (drift && packed.interior) {
+        const { pod, gauge } = columnTach(hub.toArray(), rig.steerAxis.toArray());
+        rig.owned.push(pod.geometry);
+        add(pod);
+        gauges.push(gauge);
+      }
     }
+    if (gauges.length) addDials(gauges);
     if (drift) addAero(body.geometry.attributes.position.array, box);
     wheelMeshes.forEach((wheel, i) => {
-      const mesh = new Mesh(wheel.geometry, materials(wheel.groups));
-      mesh.castShadow = true;
+      const at = new Vector3(...wheel.origin);
+      const made = drift ? driftWheelFor(wheels[i], materials) : null;
+      if (made) return mountWheel(i, at.setY(at.y - DRIFT_TYRE), made.wheel, made.brake, driftCamber(i));
+      const mesh = add(wheel, new Group());
       const hub = hubs[i];
-      mountWheel(i, new Vector3(...wheel.origin), mesh, hub ? new Mesh(hub.geometry, materials(hub.groups)) : null, drift);
+      mountWheel(i, at, mesh, hub ? add(hub, new Group()) : null, packed.wheels[i].camber ?? 0);
     });
     applyCabinView();
     return;
@@ -566,7 +701,6 @@ export function buildCar(colour: number): void {
     const points: number[] = [];
     for (const part of asset.body) {
       const mesh = new Mesh(part.geo, materialsFor(part.glass));
-      mesh.castShadow = true;
       rig.chassis.add(mesh);
       if (drift) {
         const position = part.geo.attributes.position.array;
@@ -582,20 +716,67 @@ export function buildCar(colour: number): void {
       rig.eye = eyeFrom(asset.steering.pos, rig.steerAxis, box.height);
     }
     if (drift) addAero(points, box);
+    const { rim, cage } = driftFinishes(visualId);
+    rig.owned.push(rim, cage);
+    const kinds = (groups: PackedMesh['groups']) =>
+      groups.map((g) => (g.kind === 'rim' ? rim : g.kind === 'paint' || g.kind === 'paint2' ? paint : FINISHES[g.kind]));
     asset.wheels.forEach((wheel, i) => {
+      const made = drift && visual.kind === 'retro' ? driftWheelFor(visual.wheels[i], kinds) : null;
+      if (made) return mountWheel(i, wheel.pos.clone().setY(wheel.pos.y - DRIFT_TYRE), made.wheel, made.brake, driftCamber(i));
       const mesh = new Mesh(wheel.geo, materialsFor(wheel.glass));
-      mesh.castShadow = true;
-      mountWheel(i, wheel.pos, mesh, null, drift);
+      mountWheel(i, wheel.pos, mesh, null, 0);
     });
   } else {
     const paint = new MeshStandardMaterial({ color: colour });
     rig.paint = paint;
     const box = new Mesh(new BoxGeometry(1.7, 0.6, 4.6), paint);
     box.position.y = 0.6;
-    box.castShadow = true;
     rig.chassis.add(box);
   }
   applyCabinView();
+}
+
+/** The fit of the current car in a look, worked out the first time it's asked for. */
+const fits = new Map<string, CarFit>();
+function fitFor(drift: boolean): CarFit {
+  if (visual.kind === 'box') return NO_FIT;
+  const key = `${visualId}:${drift ? 'drift' : 'stock'}`;
+  let fit = fits.get(key);
+  if (!fit) {
+    // The drift look's wheels are its own, so it's their outline that has to clear the arches.
+    const wheels = drift ? visual.wheels.map((w) => ({ ...w, y: w.y - DRIFT_TYRE, radius: w.radius - DRIFT_TYRE, profile: driftProfile(w) })) : visual.wheels;
+    const stock = visual.kind === 'packed' ? visual.car.wheels.map((w) => w.camber ?? 0) : [0, 0, 0, 0];
+    const wish = drift ? driftWish(visualId) : { ...STOCK_WISH, camber: [(stock[0] + stock[1]) / 2, (stock[2] + stock[3]) / 2] as [number, number] };
+    fits.set(key, (fit = fitCar(visual.skin, wheels, wish)));
+  }
+  return fit;
+}
+
+/** The drift look's camber for a wheel, top in. */
+const driftCamber = (i: number) => camberOf(visualId, i, 1);
+
+function driftProfile(size: WheelSize): WheelProfile {
+  const side = Math.sign(size.x) || 1;
+  const made = driftWheel(size.radius - DRIFT_TYRE, size.outer - size.inner, driftLookOf(visualId).wheel, side);
+  const profile = profileOf(made.wheel.geometry.attributes.position.array, side);
+  made.wheel.geometry.dispose();
+  made.brake.geometry.dispose();
+  return profile;
+}
+
+/** The drift look's own wheel for a corner, made to the size of the model's tyre there. */
+function driftWheelFor(size: WheelSize, materials: (groups: PackedMesh['groups']) => Material[]): { wheel: Mesh; brake: Mesh } {
+  const made = driftWheel(size.radius - DRIFT_TYRE, size.outer - size.inner, driftLookOf(visualId).wheel, Math.sign(size.x) || 1);
+  rig.owned.push(made.wheel.geometry, made.brake.geometry);
+  const wheel = new Mesh(made.wheel.geometry, materials(made.wheel.groups));
+  return { wheel, brake: new Mesh(made.brake.geometry, materials(made.brake.groups)) };
+}
+
+/** Dials for the cabin, lit and live. */
+function addDials(gauges: Gauge[]): void {
+  rig.dials = makeDials(gauges, CAR.redline);
+  rig.owned.push(rig.dials);
+  rig.chassis.add(rig.dials.group);
 }
 
 /** Drift parts fitted to the body, on the chassis so they roll with it. */
@@ -627,7 +808,7 @@ export function driverView(pos: Vector3, quat: Quaternion): boolean {
   if (!rig.eye) return false;
   rig.chassis.updateWorldMatrix(true, false);
   eyeWorld.copy(rig.eye);
-  eyeWorld.x += clamp(car.ayb * 0.004, -0.04, 0.04);
+  eyeWorld.x -= clamp(car.ayb * 0.004, -0.04, 0.04);
   eyeWorld.z -= clamp(car.axb * 0.003, -0.03, 0.03);
   pos.copy(rig.chassis.localToWorld(eyeWorld));
   rig.chassis.getWorldQuaternion(quat);
@@ -648,20 +829,24 @@ export function syncCar(dt: number): void {
   tilt.setFromUnitVectors(UP, groundUp);
   heading.setFromAxisAngle(UP, car.th);
   rig.root.quaternion.multiplyQuaternions(tilt, heading);
-  const roll = clamp(-car.ayb * 0.011, -0.07, 0.07);
-  const pitch = clamp(car.axb * 0.009, -0.05, 0.05);
+  // The body leans out of a corner, squats under power and dives under brakes, only as far as its arches allow.
+  const { fit } = rig;
+  const roll = clamp(car.ayb * 0.011, -fit.roll, fit.roll);
+  const pitch = clamp(-car.axb * 0.009, -fit.pitch, fit.pitch);
   rig.chassis.rotation.z = lerp(rig.chassis.rotation.z, roll, 1 - Math.exp(-dt * 8));
   rig.chassis.rotation.x = lerp(rig.chassis.rotation.x, pitch, 1 - Math.exp(-dt * 8));
   const speed = Math.hypot(car.vx, car.vz);
-  rig.chassis.position.y = -rig.drop + (car.onKerb ? Math.sin(performance.now() * 0.09) * 0.012 * clamp(speed / 10, 0, 1) : 0);
+  rig.chassis.position.y = -fit.drop + (car.onKerb ? Math.sin(performance.now() * 0.09) * fit.shake * clamp(speed / 10, 0, 1) : 0);
   rig.wheels.forEach((wheel, i) => {
     wheel.rotation.x = car.wheelRot[i];
   });
+  const turn = clamp(car.delta * STEER_SHOWN, -fit.steer[1], fit.steer[0]);
   rig.steerGroups.forEach((group) => {
-    if (group) group.rotation.y = car.delta * 0.85;
+    if (group) group.rotation.y = turn;
   });
+  rig.dials?.update(car.rpm, speed * 3.6);
   rig.steerWheel?.quaternion.setFromAxisAngle(rig.steerAxis, car.delta * STEERING_RATIO);
   const braking = controls.brake > 0.1 || controls.hand;
   if (rig.paint?.userData?.u) rig.paint.userData.u.lightsR.value = braking ? 2.2 : 1;
-  FINISHES.tail.emissiveIntensity = braking ? 2.4 : 0.4;
+  setBrakeLamps(braking);
 }

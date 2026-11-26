@@ -5,12 +5,11 @@ import { CARS } from './cars';
 import { byId } from './dom';
 import { resetSession } from './game';
 import { drive, watchOrientation } from './mobile';
-import { applyShadows } from './stage';
 import { options, store } from './state';
 import { initTopbar } from './topbar';
 import { track } from './track';
 
-type Toggle = 'assist' | 'sound' | 'shadows';
+type Toggle = 'assist' | 'sound';
 
 function bindToggle(id: string, option: Toggle, onChange?: () => void): void {
   const input = byId<HTMLInputElement>(id);
@@ -65,7 +64,30 @@ export async function selectCar(id: string): Promise<boolean> {
   }
 }
 
+/** Credits for the cars this build offers, from their specs: who made each model, under which licence. */
+function creditCars(): void {
+  const out = byId('carCredits');
+  out.append('Cars: ');
+  CARS.forEach((spec, i) => {
+    const { title, author, url, licence } = spec.credit;
+    if (i) out.append(i === CARS.length - 1 ? ' and ' : ', ');
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = author;
+    out.append(`the ${spec.name} is “${title}” by `, link, `, ${licence}`);
+  });
+  const licence = document.createElement('a');
+  licence.href = 'https://creativecommons.org/licenses/by/4.0/';
+  licence.target = '_blank';
+  licence.rel = 'noopener';
+  licence.textContent = 'CC BY 4.0';
+  out.append('. The models are changed for the game: simplified, sized, given its own paint and finishes, badges taken off (', licence, ').');
+}
+
 export function initMenu(): void {
+  creditCars();
   const picker = byId('cars');
   for (const spec of CARS) {
     const pick = document.createElement('button');
@@ -125,7 +147,6 @@ export function initMenu(): void {
 
   bindToggle('optAssist', 'assist');
   bindToggle('optSound', 'sound', applySoundOption);
-  bindToggle('optShadows', 'shadows', applyShadows);
 
   byId('btnStart').addEventListener('click', () => void drive());
   watchOrientation();

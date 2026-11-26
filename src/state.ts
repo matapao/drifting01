@@ -28,13 +28,15 @@ export const car = {
   r: 0,
   /** Front wheel steer angle. */
   delta: 0,
-  /** 1 to 5, or -1 for reverse. */
+  /** 1 up to the car's top gear, or -1 for reverse. */
   gear: 1,
   rpm: 900,
   /** Throttle opening, 0 to 1, after the driver's foot and any gear change. */
   throttle: 0,
   /** Turbo pressure, 0 to 1. */
   boost: 0,
+  /** Turbo shaft speed, 0 to 1: it spins up with the exhaust and keeps spinning through a gear change. */
+  spool: 0,
   /** Rear wheelspin, from 0 for none. */
   spin: 0,
   /** Wheel speeds in rad/s: front right, front left, and the locked rear axle. */
@@ -83,8 +85,10 @@ export const store = {
 export const recordKey = (kind: 'lap' | 'score', car: string): string =>
   `kaupanger.${LAP_DIRECTION < 0 ? 'clockwise.' : ''}${kind}.${car}`;
 
-export const options = { assist: true, sound: true, shadows: true, color: 0, car: 'retro' };
+export const options = { assist: true, sound: true, color: 0, car: 'retro' };
 Object.assign(options, store.get('opt', {}));
+// Settings saved while there was a shadows switch still carry it.
+delete (options as Record<string, unknown>).shadows;
 
 export const app = {
   mode: 'menu' as 'menu' | 'play',

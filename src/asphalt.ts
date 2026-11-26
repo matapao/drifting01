@@ -13,9 +13,9 @@ import {
   RGBAFormat,
 } from 'three';
 import { clamp, seededRandom } from './math';
-import { renderer } from './stage';
-import { track } from './track';
-import { MAP_D, MAP_W, ORIGIN_X, ORIGIN_Z, photoX, photoZ, SIDE_ROAD } from './track-data';
+import { maxAnisotropy } from './stage';
+import { forEachWidening, track } from './track';
+import { MAP_D, MAP_W, mapX, mapZ, ORIGIN_X, ORIGIN_Z, SIDE_ROAD } from './track-data';
 
 /** Metres covered by one repeat of the stone texture, and of the mottle over it. */
 const FINE_TILE = 1.6;
@@ -169,7 +169,7 @@ function tiling(texture: DataTexture): DataTexture {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  texture.anisotropy = maxAnisotropy;
   texture.needsUpdate = true;
   return texture;
 }
@@ -197,11 +197,18 @@ function asphaltMask(): DataTexture {
     ctx.lineTo(toX(X[next]), toZ(Z[next]));
     ctx.stroke();
   }
+  ctx.fillStyle = '#fff';
+  forEachWidening(0, (_side, _stations, outline) => {
+    ctx.beginPath();
+    outline.forEach(([x, z], i) => (i ? ctx.lineTo(toX(x), toZ(z)) : ctx.moveTo(toX(x), toZ(z))));
+    ctx.closePath();
+    ctx.fill();
+  });
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
   ctx.lineWidth = SIDE_ROAD_WIDTH * MASK_SCALE;
   ctx.beginPath();
-  SIDE_ROAD.forEach(([px, py], i) => (i ? ctx.lineTo(toX(photoX(px)), toZ(photoZ(py))) : ctx.moveTo(toX(photoX(px)), toZ(photoZ(py)))));
+  SIDE_ROAD.forEach(([px, py], i) => (i ? ctx.lineTo(toX(mapX(px)), toZ(mapZ(py))) : ctx.moveTo(toX(mapX(px)), toZ(mapZ(py)))));
   ctx.stroke();
 
   const pixels = ctx.getImageData(0, 0, width, height).data;

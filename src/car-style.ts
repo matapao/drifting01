@@ -1,5 +1,6 @@
-// The drift look for every car: a livery laid onto the paint, drift wheels and stance, a windscreen banner, a
-// front lip, tow straps and a rear wing fitted to the body. The stock look is the car as modelled.
+// The drift look for every car: a livery and stickers laid onto the paint, the wheels' colour, pattern and camber,
+// a windscreen banner, a front lip, tow straps and a rear wing fitted to the body; the wheels themselves are made in
+// car-wheels.ts and the cage in car-cabin.ts. The stock look is the car as modelled.
 //
 // The packed models have no texture coordinates, so the livery is projected by position instead: one picture
 // for each side of the car and one seen from above, blended by which way the surface faces.
@@ -13,11 +14,14 @@ import {
   Group,
   type Material,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Shape,
   SRGBColorSpace,
   type Texture,
 } from 'three';
+import { carEnv } from './car-finish';
+import type { WheelStyle } from './car-wheels';
 import { clamp } from './math';
 
 export type CarStyle = 'stock' | 'drift';
@@ -43,8 +47,9 @@ export interface CarBox {
 export type BodyPoints = ArrayLike<number>;
 
 interface DriftLook {
-  /** Rim colour, metalness and roughness. */
+  /** Rim colour, metalness and roughness, and the spoke pattern. */
   rim: [colour: number, metalness: number, roughness: number];
+  wheel: WheelStyle;
   cage: number;
   banner: string;
   number: string;
@@ -57,11 +62,15 @@ interface DriftLook {
 
 const FONT = '"Saira Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 
+/** What the stickers say: drift talk, made up for the game. */
+const STICKERS = ['SIDEWAYS', 'CLUTCH KICK', 'FULL LOCK', 'TANDEM', 'TYRE SMOKE', 'LOCK TO LOCK', 'DRIFTING01'];
+
 /** Drift builds of each car, styled after what they wear at events. No real brands or sponsors. */
 const LOOKS: Record<string, DriftLook> = {
   // Pro-am: loud graphics, black wheels, big wing.
   retro: {
     rim: [0x151618, 0.3, 0.4],
+    wheel: 'spoke6',
     cage: 0xd8ff3a,
     banner: 'DRIFTING01',
     number: '07',
@@ -82,30 +91,10 @@ const LOOKS: Record<string, DriftLook> = {
       p.top((t) => t.stripe(-0.34, -0.12, accent));
     },
   },
-  // Panda two-tone with a red pinstripe and slashes, a door roundel, bronze wheels, a spoiler on the hatch.
-  ae86: {
-    rim: [0x9a6a35, 0.3, 0.36],
-    cage: 0xd23a2f,
-    banner: 'HACHIROKU',
-    number: '86',
-    wing: { posts: 0.05, chord: 0.2, span: 0.82, plates: false },
-    camber: [-5.5, -1],
-    livery(p) {
-      const lower = p.base.getHSL({ h: 0, s: 0, l: 0 }).l < 0.2 ? '#d9d8d2' : '#101113';
-      p.sides((s) => {
-        s.poly(lower, [[p.box.front + 0.2, -0.1], [p.box.front + 0.2, 0.57], [p.box.rear - 0.2, 0.57], [p.box.rear - 0.2, -0.1]]);
-        s.poly('#d23a2f', [[p.box.front + 0.2, 0.58], [p.box.front + 0.2, 0.615], [p.box.rear - 0.2, 0.615], [p.box.rear - 0.2, 0.58]]);
-        for (let k = 0; k < 3; k++) {
-          const z = p.box.rearAxle + 0.55 - k * 0.16;
-          s.poly('#d23a2f', [[z, 0.64], [z + 0.08, 0.64], [z - 0.12, p.box.beltline - 0.02], [z - 0.2, p.box.beltline - 0.02]]);
-        }
-        s.roundel(this.number, p.door() + 0.05, (0.64 + p.box.beltline) / 2, 0.1, p.contrast(), p.ink());
-      });
-    },
-  },
   // Twin stripes over the top, a band down the sides, bronze wheels and a GT wing.
   r32: {
     rim: [0x9a6a35, 0.3, 0.36],
+    wheel: 'spoke6',
     cage: 0xf2c230,
     banner: 'DRIFTING01',
     number: '32',
@@ -128,6 +117,7 @@ const LOOKS: Record<string, DriftLook> = {
   // Seventies touring car: three stripes along the sides and over the top, gold mesh-look wheels.
   e30: {
     rim: [0xb8963f, 0.35, 0.32],
+    wheel: 'mesh',
     cage: 0xe8762c,
     banner: 'SIDEWAYS',
     number: '30',
@@ -143,6 +133,184 @@ const LOOKS: Record<string, DriftLook> = {
         s.roundel(this.number, p.door(), p.box.beltline - 0.36, 0.15, p.contrast(), p.ink());
       });
       p.top((t) => bands.forEach((colour, k) => t.stripe(0.12 + k * 0.08, 0.17 + k * 0.08, colour)));
+    },
+  },
+  // Kouki two-tone: a dark lower body under a thin accent line, a door roundel, bronze wheels and a ducktail.
+  s13: {
+    rim: [0x9a6a35, 0.3, 0.36],
+    wheel: 'split10',
+    cage: 0xf2c230,
+    banner: 'SIDEWAYS',
+    number: '13',
+    wing: { posts: 0.05, chord: 0.2, span: 0.8, plates: false },
+    camber: [-6, -1.5],
+    livery(p) {
+      const { front, rear, beltline } = p.box;
+      const lower = p.base.getHSL({ h: 0, s: 0, l: 0 }).l < 0.25 ? '#c9cbc8' : '#2a2c30';
+      const line = beltline * 0.5;
+      p.sides((s) => {
+        s.poly(lower, [[front + 0.2, -0.1], [front + 0.2, line], [rear - 0.2, line], [rear - 0.2, -0.1]]);
+        s.poly(p.pickAccent(['#d23a2f', '#f2c230', '#2fd8ff']), [[front + 0.2, line + 0.015], [front + 0.2, line + 0.035], [rear - 0.2, line + 0.035], [rear - 0.2, line + 0.015]]);
+        s.roundel(this.number, p.door(), (line + beltline) / 2 + 0.02, 0.11, p.contrast(), p.ink());
+      });
+    },
+  },
+  // A long diagonal band from the front wheel up to the tail, a bonnet stripe, white wheels and a wing.
+  '180sx': {
+    rim: [0xe8e8e2, 0.1, 0.45],
+    wheel: 'spoke5',
+    cage: 0x2fd8ff,
+    banner: 'DRIFTING01',
+    number: '18',
+    wing: { posts: 0.2, chord: 0.26, span: 0.86, plates: true },
+    camber: [-6.5, -1.5],
+    livery(p) {
+      const { frontAxle, rear, beltline } = p.box;
+      const band = p.pickAccent(['#2fd8ff', '#ff2f92', '#c6ff2e']);
+      p.sides((s) => {
+        s.poly(band, [[frontAxle - 0.2, 0.3], [frontAxle - 0.45, 0.42], [rear - 0.2, beltline], [rear - 0.2, beltline - 0.16]]);
+        s.poly(p.contrast(), [[frontAxle - 0.5, 0.45], [frontAxle - 0.58, 0.49], [rear - 0.2, beltline + 0.07], [rear - 0.2, beltline + 0.02]]);
+        s.number(this.number, p.door(), beltline - 0.22, 0.24, p.contrast(), band);
+      });
+      p.top((t) => t.stripe(-0.22, 0.22, band));
+    },
+  },
+  // Kaido VIP: a gold line along the waist, the number small on the rear door, gold wheels and no wing.
+  laurel: {
+    rim: [0xb8963f, 0.35, 0.32],
+    wheel: 'mesh',
+    cage: 0xb8963f,
+    banner: 'KAIDO',
+    number: '32',
+    wing: null,
+    camber: [-6, -2],
+    livery(p) {
+      const { front, rear, beltline, rearAxle } = p.box;
+      const y = beltline - 0.17;
+      p.sides((s) => {
+        s.poly('#c9a646', [[front + 0.2, y], [front + 0.2, y + 0.025], [rear - 0.2, y + 0.025], [rear - 0.2, y]]);
+        s.poly('#c9a646', [[front + 0.2, y - 0.04], [front + 0.2, y - 0.03], [rear - 0.2, y - 0.03], [rear - 0.2, y - 0.04]]);
+        s.roundel(this.number, rearAxle + 0.55, y - 0.18, 0.09, p.contrast(), p.ink());
+      });
+    },
+  },
+  // Old-school: twin stripes over the top and down the tail, a door roundel, gold wheels, a small ducktail.
+  '240z': {
+    rim: [0xb8963f, 0.35, 0.32],
+    wheel: 'spoke8',
+    cage: 0xd23a2f,
+    banner: 'SIDEWAYS',
+    number: '30',
+    wing: { posts: 0.04, chord: 0.18, span: 0.78, plates: false },
+    camber: [-6.5, -1.5],
+    livery(p) {
+      const stripe = p.pickAccent(['#d23a2f', '#f2c230', '#f1efe8']);
+      p.top((t) => {
+        t.stripe(-0.3, -0.18, stripe);
+        t.stripe(0.18, 0.3, stripe);
+      });
+      p.sides((s) => {
+        s.roundel(this.number, p.door(), p.box.beltline - 0.24, 0.14, p.contrast(), p.ink());
+        s.poly(stripe, [[p.box.front + 0.2, 0.3], [p.box.front + 0.2, 0.34], [p.box.rear - 0.2, 0.34], [p.box.rear - 0.2, 0.3]]);
+      });
+    },
+  },
+  // Three bands that rise and spread towards the tail, black wheels and a GT wing.
+  '350z': {
+    rim: [0x151618, 0.3, 0.4],
+    wheel: 'spoke5',
+    cage: 0xff5a2a,
+    banner: 'DRIFTING01',
+    number: '33',
+    wing: { posts: 0.22, chord: 0.3, span: 0.9, plates: true },
+    camber: [-6.5, -1.5],
+    livery(p) {
+      const { frontAxle, rear, beltline } = p.box;
+      const colours = [p.pickAccent(['#ff5a2a', '#2fd8ff', '#c6ff2e']), p.contrast(), '#7c7f83'];
+      p.sides((s) => {
+        colours.forEach((colour, k) => {
+          const y = 0.34 + k * 0.08;
+          s.poly(colour, [[frontAxle - 0.1, y], [frontAxle - 0.1, y + 0.04], [rear - 0.2, y + 0.18 + k * 0.05], [rear - 0.2, y + 0.06 + k * 0.03]]);
+        });
+        s.number(this.number, p.door(), beltline - 0.2, 0.22, p.contrast(), p.ink());
+      });
+    },
+  },
+  // Retro racer: thin stripes low along the sides, a door roundel, white wheels, no wing.
+  mx5: {
+    rim: [0xe8e8e2, 0.1, 0.45],
+    wheel: 'spoke6',
+    cage: 0x2f6b4a,
+    banner: 'SIDEWAYS',
+    number: '58',
+    wing: null,
+    camber: [-6, -1.5],
+    livery(p) {
+      const stripe = p.pickAccent(['#f2c230', '#d23a2f', '#2fd8ff']);
+      const { front, rear } = p.box;
+      p.sides((s) => {
+        s.poly(stripe, [[front + 0.2, 0.3], [front + 0.2, 0.34], [rear - 0.2, 0.34], [rear - 0.2, 0.3]]);
+        s.poly(p.contrast(), [[front + 0.2, 0.36], [front + 0.2, 0.38], [rear - 0.2, 0.38], [rear - 0.2, 0.36]]);
+        s.roundel(this.number, p.door(), 0.54, 0.12, p.contrast(), p.ink());
+      });
+    },
+  },
+  // An angular slash from behind the front wheel to the tail over a contrast edge, black wheels, a big wing.
+  fd: {
+    rim: [0x151618, 0.3, 0.4],
+    wheel: 'split10',
+    cage: 0xc6ff2e,
+    banner: 'SIDEWAYS',
+    number: '99',
+    wing: { posts: 0.24, chord: 0.3, span: 0.9, plates: true },
+    camber: [-6.5, -1.5],
+    livery(p) {
+      const { frontAxle, rearAxle, rear, beltline } = p.box;
+      const accent = p.pickAccent(['#c6ff2e', '#ff2f92', '#2fd8ff']);
+      p.sides((s) => {
+        s.poly(accent, [[frontAxle - 0.3, 0.28], [frontAxle - 0.65, 0.5], [rearAxle - 0.1, beltline - 0.05], [rear - 0.2, beltline - 0.05], [rear - 0.2, beltline - 0.2], [rearAxle + 0.2, 0.4]]);
+        s.poly(p.contrast(), [[frontAxle - 0.68, 0.52], [frontAxle - 0.74, 0.56], [rearAxle - 0.12, beltline], [rearAxle - 0.08, beltline - 0.03]]);
+        s.block('No.' + this.number, rearAxle + 0.1, 0.3, 0.32, 0.08, accent, '#111');
+      });
+    },
+  },
+  // Split: the paint at the front, dark from the doors back on an angled edge, the number on the door.
+  e36: {
+    rim: [0x9a6a35, 0.3, 0.36],
+    wheel: 'spoke5',
+    cage: 0xff5a2a,
+    banner: 'DRIFTING01',
+    number: '36',
+    wing: { posts: 0.2, chord: 0.28, span: 0.88, plates: true },
+    camber: [-6.5, -1.5],
+    livery(p) {
+      const { rear, height } = p.box;
+      const dark = p.base.getHSL({ h: 0, s: 0, l: 0 }).l < 0.25 ? '#d9d8d2' : '#16171a';
+      const edge = p.pickAccent(['#ff5a2a', '#f2c230', '#2fd8ff']);
+      const d = p.door();
+      p.sides((s) => {
+        s.poly(dark, [[d + 0.2, -0.1], [d - 0.35, height + 0.1], [rear - 0.2, height + 0.1], [rear - 0.2, -0.1]]);
+        s.poly(edge, [[d + 0.26, -0.1], [d + 0.2, -0.1], [d - 0.35, height + 0.1], [d - 0.29, height + 0.1]]);
+        s.roundel(this.number, d + 0.45, p.box.beltline - 0.25, 0.12, p.contrast(), p.ink());
+      });
+    },
+  },
+  // Rallycross: a yellow band along the waist and a big number on the doors, white wheels, no wing.
+  v240: {
+    rim: [0xe8e8e2, 0.1, 0.45],
+    wheel: 'spoke8',
+    cage: 0xf2c230,
+    banner: 'DRIFTING01',
+    number: '240',
+    wing: null,
+    camber: [-6, -2],
+    livery(p) {
+      const { front, rear, beltline } = p.box;
+      const band = p.pickAccent(['#f2c230', '#2f5f9e', '#d23a2f']);
+      p.sides((s) => {
+        s.poly(band, [[front + 0.2, beltline - 0.12], [front + 0.2, beltline - 0.05], [rear - 0.2, beltline - 0.05], [rear - 0.2, beltline - 0.12]]);
+        s.number(this.number, p.door(), beltline - 0.4, 0.24, p.contrast(), band);
+      });
     },
   },
 };
@@ -229,6 +397,17 @@ export function paintLivery(id: string, colour: number, box: CarBox): Livery {
     top: (draw) => void topDraws.push(draw),
   };
   look.livery.call(look, painter);
+  // Stickers on every drift build: a pair on each front wing behind the wheel and one ahead of the rear wheel.
+  // Drift talk, not brands: nothing here is anyone's name or mark.
+  const words = STICKERS.slice(look.number.length % 3).concat(STICKERS);
+  sideDraws.push((s) => {
+    const behindFront = box.frontAxle - box.wheelRadius - 0.24;
+    const aheadOfRear = box.rearAxle + box.wheelRadius + 0.24;
+    const y = box.beltline - 0.17;
+    s.block(words[0], behindFront, y, 0.34, 0.065, painter.contrast(), painter.ink());
+    s.block(words[1], behindFront, y - 0.085, 0.3, 0.055, painter.ink(), painter.contrast());
+    s.block(words[2], aheadOfRear, y - 0.04, 0.3, 0.055, painter.contrast(), painter.ink());
+  });
 
   // Each side is drawn as seen from outside: on the -x side the nose is to the right, on the +x side to the left.
   const sx = SIDE_W / length;
@@ -363,9 +542,34 @@ export const CABIN_SIDE = /* glsl */ `
   if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.045, 0.046, 0.05);
 `;
 
-/** Paint for a packed car: plain or with a livery, dark on its inside. */
-export function bodyPaint(colour: number, livery: Livery | null, box: CarBox): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ color: colour, roughness: 0.36, metalness: 0.25, side: DoubleSide });
+/** ...and with no lacquer or shine, as the inside of a fender or a door isn't polished. */
+const CABIN_SHEEN = /* glsl */ `
+  if (!gl_FrontFacing) {
+    material.roughness = 1.0;
+    material.specularColor = vec3(0.0);
+    material.specularColorBlended = vec3(0.0);
+    material.specularF90 = 0.0;
+    #ifdef USE_CLEARCOAT
+      material.clearcoat = 0.0;
+    #endif
+  }
+`;
+
+/**
+ * Paint for a packed car, plain or with a livery, and dark on its inside: a base coat under clear lacquer, so it
+ * shines like a car's paint does. Metallic colours have flake in the base coat; solid ones don't.
+ */
+export function bodyPaint(colour: number, metallic: boolean, livery: Livery | null, box: CarBox): MeshPhysicalMaterial {
+  const material = new MeshPhysicalMaterial({
+    color: colour,
+    roughness: metallic ? 0.38 : 0.5,
+    metalness: metallic ? 0.55 : 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.06,
+    envMap: carEnv,
+    envMapIntensity: 0.8,
+    side: DoubleSide,
+  });
   const uniforms = liveryUniforms(livery, box);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -380,7 +584,8 @@ export function bodyPaint(colour: number, livery: Livery | null, box: CarBox): M
   vec4 livery = liveryAt();
   diffuseColor.rgb = mix(diffuseColor.rgb, livery.rgb, livery.a);
   ${CABIN_SIDE}`,
-      );
+      )
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${CABIN_SHEEN}`);
   };
   material.customProgramCacheKey = () => 'drift-body-paint';
   return material;
@@ -434,6 +639,18 @@ function deckHeight(points: BodyPoints, z: number, halfWidth: number): number {
   return highest(points, (x, _y, pz) => Math.abs(pz - z) < 0.06 && Math.abs(x) < halfWidth * 0.55);
 }
 
+/** A flat plate standing along the car: an outline of [forward, up] points, `thickness` across, centred on x = 0. */
+function sidePlate(outline: [number, number][], thickness: number): ExtrudeGeometry {
+  const shape = new Shape();
+  outline.forEach(([z, y], i) => (i ? shape.lineTo(-z, y) : shape.moveTo(-z, y)));
+  shape.closePath();
+  const plate = new ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 1 });
+  // Shape x runs back along the car, and the extrusion across it.
+  plate.rotateY(Math.PI / 2);
+  plate.translate(-thickness / 2, 0, 0);
+  return plate;
+}
+
 /** An inverted aerofoil, chord along -z (leading edge forward), as a shape in the z-y plane. */
 function aerofoil(chord: number, thickness: number): Shape {
   const shape = new Shape();
@@ -474,12 +691,16 @@ export function aeroParts(id: string, points: BodyPoints, box: CarBox, materials
       // Leading edge forward of the posts, trailing edge kicked up.
       wing.rotation.x = 0.14;
       wing.position.set(0, deck + posts, mountZ + chord * 0.55);
-      wing.castShadow = true;
       parts.add(wing);
+      // A gurney strip along the trailing edge, standing up off it.
+      const gurney = new Mesh(new BoxGeometry(wingSpan, 0.016, 0.004), materials.carbon);
+      gurney.position.set(0, chord * 0.04, -chord + 0.002);
+      wing.add(gurney);
       if (posts > 0.08) {
+        // Uprights: flat plates tapering from a wide foot on the boot lid to the underside of the wing.
         for (const x of [-0.42, 0.42]) {
-          const post = new Mesh(new BoxGeometry(0.025, posts + 0.03, 0.13), materials.carbon);
-          post.position.set(x * box.halfWidth * 1.25, deck + posts / 2 - 0.01, mountZ + 0.05);
+          const post = new Mesh(sidePlate([[0.09, 0], [-0.1, 0], [-0.05, posts + 0.01], [0.05, posts + 0.01]], 0.01), materials.carbon);
+          post.position.set(x * box.halfWidth * 1.25, deck, mountZ + 0.05);
           parts.add(post);
         }
       } else {
@@ -489,10 +710,12 @@ export function aeroParts(id: string, points: BodyPoints, box: CarBox, materials
         parts.add(riser);
       }
       if (plates) {
+        // End plates on the tips, reaching a little ahead of the wing and well below its trailing edge.
+        const outline: [number, number][] = [[0.04, -0.03], [0.03, 0.035], [-chord * 0.55, 0.06], [-chord - 0.03, 0.07], [-chord - 0.045, -0.02], [-chord * 0.7, -0.09], [-0.02, -0.07]];
         for (const side of [-1, 1]) {
-          const plate = new Mesh(new BoxGeometry(0.012, 0.2, chord * 1.25), materials.carbon);
-          plate.position.set((side * wingSpan) / 2, deck + posts + 0.01, mountZ + chord * 0.45);
-          parts.add(plate);
+          const plate = new Mesh(sidePlate(outline, 0.006), materials.carbon);
+          plate.position.x = (side * wingSpan) / 2;
+          wing.add(plate);
         }
       }
     }
@@ -551,8 +774,8 @@ export function driftFinishes(id: string): { rim: MeshStandardMaterial; cage: Me
   const look = driftLookOf(id);
   const [colour, metalness, roughness] = look.rim;
   return {
-    rim: new MeshStandardMaterial({ color: colour, metalness, roughness }),
-    cage: new MeshStandardMaterial({ color: look.cage, roughness: 0.45, metalness: 0.2 }),
+    rim: new MeshStandardMaterial({ color: colour, metalness, roughness, envMap: carEnv }),
+    cage: new MeshStandardMaterial({ color: look.cage, roughness: 0.3, metalness: 0.2, envMap: carEnv }),
   };
 }
 

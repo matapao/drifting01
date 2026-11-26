@@ -1,0 +1,15 @@
+near-dtm.tif.gz and near-dom.tif.gz are Kartverket's national height model (NHM) round the track, as its WCS at
+wcs.geonorge.no sent them on 2026-11-25: the terrain model (DTM, bare ground) and the surface model (DOM, the first
+surface the laser hit), 1 m a pixel over EPSG:25832 (ETRS89 / UTM 32N) E 403434–403882, N 6786300–6786842,
+float32 GeoTIFF, gzipped and otherwise unchanged. Here they come from the laser scan "Delområder Indre Sogn 10pkt
+2019" (Terratec AS, flown in May 2019, 10 points per square metre).
+
+src/assets/valley.bin is made from the same two models further out: 10 m samples over 12 km and 40 m samples over
+40 km round the track, fetched by tools/surroundings-from-kartverket.mjs --fetch and averaged there, cell by cell,
+without being kept here.
+
+© Kartverket. Available under the Creative Commons Attribution 4.0 International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/ — see https://www.kartverket.no/api-og-data/vilkar-for-bruk.
+
+What is made from them: src/surroundings-data.ts and src/assets/valley.bin (by tools/surroundings-from-kartverket.mjs),
+and the forest in src/assets/ground-map.png (by tools/ground-from-osm.mjs). The game credits "© Kartverket" with its other sources.

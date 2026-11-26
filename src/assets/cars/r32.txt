@@ -1,0 +1,13 @@
+Model Information:
+* title:	Nissan Skyline R32 GTR
+* source:	https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396
+* author:	Blue3D (https://sketchfab.com/Blueberry12)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Nissan Skyline R32 GTR" (https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396) by Blue3D (https://sketchfab.com/Blueberry12) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Changes made for drifting01, by tools/pack-cars.mjs from sources/r32/scene.gltf: only the geometry is kept, simplified where it's very dense, sized to the real car and set on the ground; textures are left out and each material becomes one of the game's own finishes, with the lamps' faces drawn by the game itself; wheels, steering wheel and cabin are split out so they can move, and the wheels are stood straight; badges, lettering and parts hidden inside the body are taken off.

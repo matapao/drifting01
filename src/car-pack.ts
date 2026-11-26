@@ -1,12 +1,15 @@
-// Reads the game's own .car files, made by tools/pack-cars.mjs: compressed, scrambled car geometry.
+// Reads the game's own .car files, made by tools/pack-cars.mjs: compressed car geometry.
 
 import { BufferAttribute, BufferGeometry } from 'three';
 import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 
-/** The finishes the packer sorts triangles into; the game picks a material for each. */
+/**
+ * The finishes the packer sorts triangles into; the game picks a material for each. `paint2` is the lower body of a
+ * two-tone car.
+ */
 export type Finish =
-  | 'paint' | 'glass' | 'lamp' | 'tyre' | 'rim' | 'chrome' | 'trim' | 'plastic' | 'metal' | 'carbon'
-  | 'light' | 'tail' | 'signal' | 'disc' | 'caliper' | 'interior' | 'cage' | 'plate' | 'red' | 'bronze';
+  | 'paint' | 'paint2' | 'glass' | 'lamp' | 'tyre' | 'rim' | 'chrome' | 'trim' | 'plastic' | 'metal' | 'carbon'
+  | 'light' | 'tail' | 'signal' | 'disc' | 'caliper' | 'interior' | 'velour' | 'cage' | 'plate' | 'red' | 'bronze';
 
 export interface PackedMesh {
   geometry: BufferGeometry;
@@ -22,8 +25,10 @@ export interface PackedCar {
   /** Nose and tail along the car, measured from the middle of the wheelbase. */
   front: number;
   rear: number;
-  /** Front pair then rear pair, +x side first, as the physics numbers its wheels. */
-  wheels: { x: number; y: number; z: number; radius: number }[];
+  /** Front pair then rear pair, +x side first, as the physics numbers its wheels; camber with the top leaning in. */
+  wheels: { x: number; y: number; z: number; radius: number; camber?: number }[];
+  /** Driven from the right, on the -x side. */
+  rightHand?: boolean;
   body: PackedMesh;
   /** Seats, dashboard and cage, seen through the glass. */
   interior: PackedMesh | null;
@@ -48,25 +53,9 @@ interface MeshRecord {
   groups: PackedMesh['groups'];
 }
 
-/** Undoes the packer's scrambling: an xorshift stream keyed by the car's id. Applying it twice restores. */
-function scramble(bytes: Uint8Array, id: string): void {
-  let s = 0x9e3779b9;
-  for (const c of 'drifting01:' + id) s = Math.imul(s ^ c.charCodeAt(0), 0x01000193) >>> 0;
-  for (let i = 0; i < bytes.length; i++) {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    bytes[i] ^= s & 0xff;
-  }
-}
-
 export function decodePackedCar(file: Uint8Array, id: string): PackedCar {
-  if (String.fromCharCode(...file.subarray(0, 4)) !== 'DRFT') throw new Error(`${id}.car is not a car file`);
-  const packed = file.slice(8);
-  scramble(packed, id);
-  const body = unzlibSync(packed);
+  if (String.fromCharCode(...file.subarray(0, 4)) !== 'DRFT' || file[4] !== 2) throw new Error(`${id}.car is not a car file`);
+  const body = unzlibSync(file.subarray(8));
   const jsonLength = new DataView(body.buffer, body.byteOffset, 4).getUint32(0, true);
   const info = JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + jsonLength)));
   const base = 4 + jsonLength + ((4 - (jsonLength % 4)) % 4);
@@ -105,6 +94,7 @@ export function decodePackedCar(file: Uint8Array, id: string): PackedCar {
     front: info.front,
     rear: info.rear,
     wheels: info.wheels,
+    rightHand: Boolean(info.rightHand),
     body: meshes.get('body')!,
     interior: meshes.get('interior') ?? null,
     steer: meshes.get('steer') ?? null,

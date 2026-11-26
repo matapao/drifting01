@@ -4,7 +4,7 @@
 
 import { clamp, lerp } from './math';
 import { TERRAIN_COLS, TERRAIN_DM, TERRAIN_ROWS, TERRAIN_STEP_PX } from './terrain-data';
-import { track } from './track';
+import { track, wideningAt } from './track';
 import { MAP_D, MAP_W, METRES_PER_PX, ORIGIN_X, ORIGIN_Z } from './track-data';
 
 /** Spacing of the terrain samples in metres. */
@@ -59,8 +59,9 @@ function gradeTrack(): Float32Array {
   const sum = new Float32Array(COLS * ROWS);
   const weight = new Float32Array(COLS * ROWS);
   const edge = new Float32Array(COLS * ROWS).fill(Infinity);
+  const { NX, NZ } = track;
   for (let i = 0; i < N; i++) {
-    const reach = HW[i] + SHOULDER + BLEND;
+    const reach = HW[i] + Math.max(wideningAt(i, -1), wideningAt(i, 1)) + SHOULDER + BLEND;
     const c0 = Math.max(0, Math.floor((X[i] + ORIGIN_X - reach) / CELL));
     const c1 = Math.min(COLS - 1, Math.ceil((X[i] + ORIGIN_X + reach) / CELL));
     const r0 = Math.max(0, Math.floor((Z[i] + ORIGIN_Z - reach) / CELL));
@@ -73,7 +74,9 @@ function gradeTrack(): Float32Array {
         const w = Math.exp(-((d / 2.5) ** 2));
         sum[cell] += profile[i] * w;
         weight[cell] += w;
-        edge[cell] = Math.min(edge[cell], d - HW[i]);
+        // Graded out to the widened edge where the corner was widened.
+        const side = (c * CELL - ORIGIN_X - X[i]) * NX[i] + (r * CELL - ORIGIN_Z - Z[i]) * NZ[i] < 0 ? -1 : 1;
+        edge[cell] = Math.min(edge[cell], d - HW[i] - wideningAt(i, side));
       }
     }
   }

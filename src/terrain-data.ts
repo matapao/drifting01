@@ -1,13 +1,14 @@
 // Ground height from Kartverket's terrain model (DTM, 1 m), sampled every 5 m over the map. © Kartverket, CC BY 4.0.
+// The grid lies on the map frame described in track-data.ts, its first sample at the frame's top left corner.
 
-/** Spacing of the samples, in photo pixels (5 m). */
+/** Spacing of the samples, in map pixels (5 m). */
 export const TERRAIN_STEP_PX = 29.4985;
 export const TERRAIN_COLS = 41;
 export const TERRAIN_ROWS = 61;
 /** Metres above sea level that height 0 stands for. */
 export const TERRAIN_BASE = 169;
 
-/** Decimetres above the base, row by row from the photo's top edge. */
+/** Decimetres above the base, row by row from the map's top edge. */
 export const TERRAIN_DM = new Int16Array([
   71,64,63,58,58,61,64,66,67,67,66,66,65,65,64,62,48,42,53,51,52,53,54,53,53,53,52,51,48,44,47,45,43,42,41,42,41,39,40,37,37,
   69,62,61,59,60,53,62,53,52,53,50,56,63,62,62,62,59,45,51,51,52,53,54,53,52,52,51,50,48,43,47,46,44,41,40,40,38,38,37,36,37,

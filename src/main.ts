@@ -10,12 +10,14 @@ import { buildMinimap, updateHud } from './hud';
 import { bindKeyboard, bindTouch, readControls } from './input';
 import { initMenu, selectCar } from './menu';
 import { physicsStep } from './physics';
-import { adaptResolution, applyShadows, camera, followSun, renderer, scene } from './stage';
+import { adaptResolution, camera, farScene, renderer, renderFrame, scene } from './stage';
 import { app, car, controls, game, options } from './state';
 import { track } from './track';
 import { heightAt } from './terrain';
 import { START_LINE_CP } from './track-data';
-import { buildWorld, cullScenery } from './world';
+import { loadValley } from './valley';
+import { cullScenery } from './trees';
+import { buildWorld } from './world';
 
 declare global {
   interface Window {
@@ -29,7 +31,15 @@ declare global {
       respawn: typeof respawn;
       surfaceAt: typeof surfaceAt;
       solidAt: typeof solidAt;
-      view: { renderer: typeof renderer; scene: typeof scene; camera: typeof camera };
+      view: {
+        renderer: typeof renderer;
+        scene: typeof scene;
+        camera: typeof camera;
+        farScene: typeof farScene;
+        render: typeof renderFrame;
+        cullScenery: typeof cullScenery;
+        selectCar: typeof selectCar;
+      };
     };
   }
 }
@@ -51,6 +61,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 function frame(now: number): void {
+  const workStart = performance.now();
   const elapsed = (now - lastFrame) / 1e3;
   const dt = Math.min(0.05, elapsed);
   lastFrame = now;
@@ -80,13 +91,12 @@ function frame(now: number): void {
     const ground = heightAt(car.x, car.z);
     camera.position.set(car.x + Math.cos(orbit) * 9, ground + 3.2, car.z + Math.sin(orbit) * 9);
     camera.lookAt(car.x, ground + 0.8, car.z);
-    followSun(car.x, car.z);
     updateAudio(dt);
   }
 
-  cullScenery(camera.position.x, camera.position.z);
-  renderer.render(scene, camera);
-  adaptResolution(elapsed);
+  cullScenery(camera);
+  renderFrame();
+  adaptResolution(elapsed, performance.now() - workStart);
   requestAnimationFrame(frame);
 }
 
@@ -95,16 +105,15 @@ async function boot(): Promise<void> {
   bindTouch();
   loadMsg.textContent = 'Painting the track…';
 
-  const groundMap = await loadImage(groundMapUrl);
+  const [groundMap, valley] = await Promise.all([loadImage(groundMapUrl), loadValley()]);
   buildMask(groundMap);
   game.startIdx = track.idxOfCP(START_LINE_CP);
-  buildWorld(paintGround(groundMap));
+  buildWorld(paintGround(groundMap), valley);
   buildMinimap();
 
   loadMsg.textContent = 'Loading the car…';
   // If the saved car won't load, the built-in one always will.
   if (!(await selectCar(options.car))) await selectCar('retro');
-  applyShadows();
   loadMsg.textContent = `Lap ${Math.round(track.length)} m.`;
 
   window.__drift = {
@@ -116,7 +125,7 @@ async function boot(): Promise<void> {
     respawn,
     surfaceAt,
     solidAt,
-    view: { renderer, scene, camera },
+    view: { renderer, scene, camera, farScene, render: renderFrame, cullScenery, selectCar },
   };
   requestAnimationFrame(frame);
 }

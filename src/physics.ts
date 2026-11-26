@@ -30,6 +30,8 @@ export const CAR = {
   torque: [] as [rpm: number, nm: number][],
   /** Front wheel lock with an angle kit: 60 degrees. */
   maxLock: 1.047,
+  /** Half of air density times drag area: Cd 0.34 on 1.9 square metres. */
+  drag: 0.39,
   /** Half width, then length ahead of and behind the centre of mass, of the collision outline. */
   hw: 0.855,
   nose: 2.238,
@@ -88,6 +90,7 @@ export function useCar(spec: CarSpec, shape: CarShape): void {
     redline: spec.redline,
     turbo: spec.turbo,
     torque: spec.torque,
+    drag: 0.6125 * spec.dragArea,
     hw: (shape.width / 2) * 0.95,
     nose: shape.nose - centre,
     tail: centre - shape.tail,
@@ -131,9 +134,9 @@ const DRIVELINE_EFFICIENCY = 0.88;
 const IDLE_RPM = 900;
 /** Share of the body roll resisted at the front. */
 const FRONT_ROLL_SHARE = 0.55;
-/** Half of air density times drag area, for Cd 0.34 and 1.9 square metres. */
-const AIR_DRAG = 0.39;
 const ROLLING_RESISTANCE = 0.014;
+/** Rear slip ratio the launch assist holds the tyres at: just past the peak of their grip. */
+const LAUNCH_SLIP = 0.15;
 
 function engineTorque(rpm: number): number {
   const curve = CAR.torque;
@@ -207,6 +210,9 @@ function solveSpin(from: number, to: number, momentum: number, inertia: number, 
 }
 
 let fuelCut = false;
+/** How far the launch assist lets the throttle open, and the rears' slip ratio last step. */
+let launchCap = 1;
+let rearSlip = 0;
 
 export function physicsStep(dt: number, input: Controls): void {
   const { m, A, B, L, H, RW } = CAR;
@@ -235,13 +241,13 @@ export function physicsStep(dt: number, input: Controls): void {
   else if (car.gear < 0 && input.gas > 0.1 && vForward > -0.6) car.gear = 1;
   const reversing = car.gear < 0;
 
-  // Gears go by road speed rather than wheel speed, so a slide with the rears spinning holds its gear.
-  // First is only for pulling away, like a real drift car, which lives in second and third.
+  // Gears go by road speed rather than wheel speed, so a slide with the rears spinning holds its gear. Back
+  // down into first only near a standstill: a drift car pulls away in first and then lives in second and third.
   if (!reversing) {
     car.shiftT = Math.max(0, car.shiftT - dt);
     const rpmAtSpeed = ((speed / RW) * CAR.gears[car.gear - 1] * CAR.final * 60) / TAU;
     if (car.shiftT <= 0) {
-      if (rpmAtSpeed > (car.gear === 1 ? 3500 : CAR.redline - 400) && car.gear < 5) {
+      if (rpmAtSpeed > CAR.redline - 400 && car.gear < CAR.gears.length) {
         car.gear++;
         car.shiftT = 0.18;
       } else if (rpmAtSpeed < (car.gear === 2 ? 1100 : 3200) && car.gear > 1) {
@@ -252,14 +258,22 @@ export function physicsStep(dt: number, input: Controls): void {
   }
   const ratio = (reversing ? -CAR.rev : CAR.gears[car.gear - 1]) * CAR.final;
   const brake = reversing ? input.gas : input.brake;
+  const driftAngle = speed > 1.5 ? Math.atan2(vRight, Math.abs(vForward)) : 0;
+
+  // With the assist on, pulling away in a straight line, the driver's foot holds the rears at the edge of
+  // grip instead of lighting them up. Steer, pull the handbrake or get sideways and it's all throttle again.
+  const launching = input.assist && !reversing && !input.hand && vForward < 20 && Math.abs(input.steer) < 0.2 && Math.abs(driftAngle) < 0.15;
+  launchCap = launching ? clamp(launchCap + dt * (rearSlip > LAUNCH_SLIP ? -8 : 4), 0.15, 1) : 1;
 
   // A foot takes a moment to move, and the throttle shuts during a gear change.
-  const pedal = car.shiftT > 0 ? 0 : reversing ? input.brake : input.gas;
+  const pedal = car.shiftT > 0 ? 0 : reversing ? input.brake : Math.min(input.gas, launchCap);
   car.throttle += clamp(pedal - car.throttle, -dt * 14, dt * 5);
-  const demand = CAR.turbo ? car.throttle * clamp((car.rpm - 1800) / 2200, 0, 1) : 0;
-  car.boost = lerp(car.boost, demand, 1 - Math.exp(-dt * (demand > car.boost ? 1.4 : 3.5)));
-
-  const driftAngle = speed > 1.5 ? Math.atan2(vRight, Math.abs(vForward)) : 0;
+  // The turbo spins up with the exhaust and runs down slowly, so a quick gear change only dips the boost:
+  // the pressure vents while the throttle is shut and comes straight back with the shaft still turning.
+  const exhaust = CAR.turbo ? car.throttle * clamp((car.rpm - 1800) / 2200, 0, 1) : 0;
+  car.spool = lerp(car.spool, exhaust, 1 - Math.exp(-dt * (exhaust > car.spool ? 1.4 : 0.75)));
+  const demand = Math.min(car.spool, car.throttle);
+  car.boost = lerp(car.boost, demand, 1 - Math.exp(-dt * (demand > car.boost ? 8 : 6)));
 
   // Keyboard steering stops near the grip limit at speed, and opens up to full lock for a real slide.
   const gripLock = Math.atan((L * 11) / Math.max(speed * speed, 1)) + 0.12;
@@ -353,12 +367,12 @@ export function physicsStep(dt: number, input: Controls): void {
   }
 
   const rear = wheels[2];
-  const rearSlipRatio = Math.abs(axle * RW - rear.vLong) / Math.max(Math.abs(rear.vLong), Math.abs(axle * RW), MIN_SLIP_SPEED);
-  car.spin = lerp(car.spin, clamp((rearSlipRatio - PEAK_SLIP_RATIO) * 2, 0, 1.3), 1 - Math.exp(-dt * 10));
+  rearSlip = Math.abs(axle * RW - rear.vLong) / Math.max(Math.abs(rear.vLong), Math.abs(axle * RW), MIN_SLIP_SPEED);
+  car.spin = lerp(car.spin, clamp((rearSlip - PEAK_SLIP_RATIO) * 2, 0, 1.3), 1 - Math.exp(-dt * 10));
   car.slipF = Math.abs(Math.atan2(wheels[0].vLat, Math.max(Math.abs(wheels[0].vLong), 2.2)));
   car.slipR = Math.abs(Math.atan2(rear.vLat, Math.max(Math.abs(rear.vLong), 2.2)));
 
-  const dragCoefficient = AIR_DRAG * speed + m * surfaceDrag + (ROLLING_RESISTANCE * m * GRAVITY) / Math.max(speed, 1);
+  const dragCoefficient = CAR.drag * speed + m * surfaceDrag + (ROLLING_RESISTANCE * m * GRAVITY) / Math.max(speed, 1);
   // Gravity along the slope: the track climbs and falls about 5.5 m round the lap, up to 8% in places.
   const [riseX, riseZ] = slopeAt(car.x, car.z);
   const fxWorld = forceForward * sinH + forceRight * rightX - car.vx * dragCoefficient - m * GRAVITY * riseX;
@@ -389,8 +403,40 @@ export function physicsStep(dt: number, input: Controls): void {
 
 type Contact = [normalX: number, normalZ: number, depth: number, kind: HitKind];
 
-function contactAt(x: number, z: number): Contact | null {
-  for (const seg of colliders.segs) {
+/** Wall segments sorted into squares this many metres across, so a point is only tested against the walls near it. */
+const WALL_CELL = 4;
+const walls = { built: -1, x0: 0, z0: 0, columns: 0, rows: 0, cells: [] as number[][] };
+
+/** The grid of wall segments, made again if segments have been added since. */
+function wallGrid(): typeof walls {
+  const { segs } = colliders;
+  if (walls.built === segs.length) return walls;
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const s of segs) {
+    [x0, z0] = [Math.min(x0, s.ax - s.r, s.bx - s.r), Math.min(z0, s.az - s.r, s.bz - s.r)];
+    [x1, z1] = [Math.max(x1, s.ax + s.r, s.bx + s.r), Math.max(z1, s.az + s.r, s.bz + s.r)];
+  }
+  const columns = segs.length ? Math.floor((x1 - x0) / WALL_CELL) + 1 : 0;
+  const rows = segs.length ? Math.floor((z1 - z0) / WALL_CELL) + 1 : 0;
+  const cells: number[][] = Array.from({ length: columns * rows }, () => []);
+  // Each segment goes in every square its reach touches, in the order they were added, which is the order they're
+  // tested in: so the first wall a point is inside is the same one testing them all would find.
+  segs.forEach((s, i) => {
+    const [c0, c1] = [Math.floor((Math.min(s.ax, s.bx) - s.r - x0) / WALL_CELL), Math.floor((Math.max(s.ax, s.bx) + s.r - x0) / WALL_CELL)];
+    const [r0, r1] = [Math.floor((Math.min(s.az, s.bz) - s.r - z0) / WALL_CELL), Math.floor((Math.max(s.az, s.bz) + s.r - z0) / WALL_CELL)];
+    for (let row = r0; row <= r1; row++) for (let column = c0; column <= c1; column++) cells[row * columns + column].push(i);
+  });
+  return Object.assign(walls, { built: segs.length, x0, z0, columns, rows, cells });
+}
+
+/** The wall or box a point is inside, if any: which way out of it, how deep, and what it is. */
+export function contactAt(x: number, z: number): Contact | null {
+  const grid = wallGrid();
+  const column = Math.floor((x - grid.x0) / WALL_CELL);
+  const row = Math.floor((z - grid.z0) / WALL_CELL);
+  const near = column >= 0 && column < grid.columns && row >= 0 && row < grid.rows ? grid.cells[row * grid.columns + column] : [];
+  for (const i of near) {
+    const seg = colliders.segs[i];
     const dx = seg.bx - seg.ax;
     const dz = seg.bz - seg.az;
     const lengthSq = dx * dx + dz * dz || 1;

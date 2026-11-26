@@ -11,6 +11,8 @@
     "bundle": "npm run build && node tools/zirbel-bundle.mjs"
   },
   "dependencies": {
+    "@fontsource/saira-semi-condensed": "5.3.0",
+    "@fontsource/teko": "5.3.0",
     "three": "0.186.0"
   },
   "devDependencies": {

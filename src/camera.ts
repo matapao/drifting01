@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { driverView, setCabinView } from './car-model';
 import { showToast } from './hud';
 import { clamp, lerp, TAU } from './math';
-import { camera, followSun } from './stage';
+import { camera } from './stage';
 import { app, car, store } from './state';
 import { heightAt } from './terrain';
 
@@ -68,7 +68,6 @@ function updateInside(dt: number): boolean {
   shake = Math.max(0, shake - dt * 2.5);
   camera.fov = insideFov();
   camera.updateProjectionMatrix();
-  followSun(car.x, car.z);
   // Coming back out, the other views start where they belong rather than easing in from the seat.
   rig.init = false;
   return true;
@@ -144,5 +143,4 @@ export function updateCamera(dt: number): void {
   camera.lookAt(rig.look);
   camera.fov = lerp(camera.fov, Math.min(fov, verticalFor(MAX_ACROSS)), 1 - Math.exp(-dt * 3));
   camera.updateProjectionMatrix();
-  followSun(car.x, car.z);
 }

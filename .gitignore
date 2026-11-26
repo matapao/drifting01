@@ -5,13 +5,10 @@ dist
 .DS_Store
 .claude
 
-# Source models, and the model cars packed from them: licensed for use inside the game only.
+# Model files that aren't part of the game. The cars' sources are in sources/, and the packed cars in
+# src/assets/cars, both in the repository.
 *.fbx
 !src/assets/car/retro-car.fbx
 *.obj
 *.blend
 *.rar
-src/assets/cars/*.car
-
-# The single-file version this was rewritten from.
-drifting01.html

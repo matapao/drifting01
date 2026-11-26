@@ -18,7 +18,7 @@ export function respawn(toGrid = false): void {
   car.vx = car.vz = car.r = car.delta = 0;
   car.gear = 1;
   car.spin = 0;
-  car.boost = 0;
+  car.boost = car.spool = 0;
   car.omega.fill(0);
   car.axb = 0;
   car.ayb = 0;

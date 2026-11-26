@@ -1,6 +1,5 @@
 // Packs the built game (dist/) as a zirbel bundle: dist with zirbel.json at its root, as <id>-<version>.tgz.
-// Games on zirbel make no requests beyond their host, so the page's web-font links are left out; the
-// styles fall back to local fonts.
+// Games on zirbel make no requests beyond their host; the fonts are bundled, so the page has none to make.
 //
 //   npm run build && node tools/zirbel-bundle.mjs
 
@@ -18,7 +17,7 @@ if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('Build first:
 fs.writeFileSync(path.join(DIST, 'zirbel.json'), JSON.stringify(manifest, null, 2) + '\n');
 
 const page = path.join(DIST, manifest.entry ?? 'index.html');
-const html = fs.readFileSync(page, 'utf8').replace(/\s*<link[^>]+(fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>/g, '');
+const html = fs.readFileSync(page, 'utf8');
 if (/<(?:link|script|img|iframe|source)[^>]+(?:href|src)=["']?https?:/i.test(html)) {
   throw new Error('The page still loads something from another site');
 }

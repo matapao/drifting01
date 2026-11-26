@@ -1,0 +1,11 @@
+Pro-am car: model and textures
+
+  "Retro Car With Interior (PSX asset)" by Bricchi Games
+  https://bricchi-games.itch.io/retro-car-with-interior
+  Licence: Creative Commons Attribution 4.0 (CC BY 4.0), as given by its author
+  https://creativecommons.org/licenses/by/4.0/
+
+Changes made, first for derby01 (https://github.com/matapao/derby01) and kept here: the textures are
+repacked into a paint base (car-paint-base.jpg), a paint mask (car-paint-mask.png) and an emissive map
+(car-emissive.png); the texture file paths stored in the model and the image metadata are blanked out. The
+model's geometry is unchanged; the game scales it and detaches its wheels and steering wheel at runtime.
