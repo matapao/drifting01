@@ -2,14 +2,14 @@
 // outside it, such as a save, a replay, a test or a second car. The game itself never calls them. Alone and left to
 // itself it runs exactly as it always has.
 //
-//   me(id)                     which player this screen drives (1 alone)
-//   join(id), leave(id)        another car on the track, or off it
-//   snapshot(), restore(state) every car as an entity: { p1: [...], p2: [...] }, its whole physics state in numbers
-//   input(), control(id, input) a driver's wheel, pedals and switches, and the car, paint and respawns they asked for
-//   step(dt)                   every car on by dt seconds, each with its own input; the game's loop then only draws
-//   predict(input, dt)         only this screen's car on by dt, with that input
-//   simulate(on)               false: step nothing, only show the state given
-//   blend(a, b, t)             a car between two of its states, for smooth drawing
+//   me(id)                       which player this screen drives (1 alone)
+//   join(id), leave(id)          another car on the track, or off it
+//   snapshot(), restore(state)   every car as an entity: { p1: [...], p2: [...] }, its whole physics state in numbers
+//   input(), control(id, input)  a driver's wheel, pedals and switches, and the car, paint and respawns they asked for
+//   step(dt)                     every car on by dt seconds, each with its own input; the game's loop then only draws
+//   predict(input, dt)           only this screen's car on by dt, with that input
+//   simulate(on)                 false: step nothing, only show the state given
+//   blend(a, b, t)               a car between two of its states, for smooth drawing
 
 import { CAR_COLOURS, carStyle } from './car-model';
 import { CARS } from './cars';
@@ -54,7 +54,7 @@ const SMOOTH = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 2
 const isNumbers = (value: unknown, length: number): value is number[] =>
   Array.isArray(value) && value.length === length && value.every((n) => typeof n === 'number' && Number.isFinite(n));
 
-const carIndex = (id: string) => Math.max(-1, CARS.findIndex((spec) => spec.id === id));
+const carIndex = (id: string) => CARS.findIndex((spec) => spec.id === id);
 const pedalsOf = (input: Controls) => (input.gas > 0.5 ? 1 : 0) | (input.brake > 0.1 ? 2 : 0) | (input.hand ? 4 : 0);
 
 function entityOf(body: Car, carId: string, colour: number, drift: boolean, input: Controls): number[] {
