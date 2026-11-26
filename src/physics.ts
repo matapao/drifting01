@@ -1,11 +1,39 @@
 import { solidAt, surfaceAt } from './ground';
 import type { CarShape, CarSpec } from './cars';
 import { clamp, lerp, TAU } from './math';
-import { car, type Controls, game, type HitKind } from './state';
+import { car as driven, type Car, type Controls, game, type HitKind } from './state';
 import { slopeAt } from './terrain';
-import { track } from './track';
+import { nearestOnTrack, track } from './track';
 
 const GRAVITY = 9.81;
+
+/** Seconds of one physics step: the game steps its cars 240 times a second. */
+export const PHYSICS_STEP = 1 / 240;
+
+/** Contact patches in the body frame as [right, forward]: front pair first. */
+export const WHEEL_POSITIONS: [right: number, forward: number][] = [
+  [0, 0],
+  [0, 0],
+  [0, 0],
+  [0, 0],
+];
+
+/** Points around the body outline tested against walls, as fractions of the outline. */
+const PROBE_FRACTIONS = [
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 0.5],
+  [-1, 0.5],
+  [1, -0.5],
+  [-1, -0.5],
+] as const;
+const COLLISION_PROBES: [number, number][] = PROBE_FRACTIONS.map(() => [0, 0]);
 
 /** The car being driven. `useCar` fills it in from a car's spec and the measurements of its model. */
 export const CAR = {
@@ -40,43 +68,24 @@ export const CAR = {
   L: 2.404,
   /** Where the centre of mass sits along the car model, from the model's origin. */
   modelOffset: 0.127,
+  /** Where its tyres touch the road, and the points of its outline tested against walls. */
+  wheels: WHEEL_POSITIONS,
+  probes: COLLISION_PROBES,
 };
 
-/** Contact patches in the body frame as [right, forward]: front pair first. */
-export const WHEEL_POSITIONS: [right: number, forward: number][] = [
-  [0, 0],
-  [0, 0],
-  [0, 0],
-  [0, 0],
-];
-
-/** Points around the body outline tested against walls, as fractions of the outline. */
-const PROBE_FRACTIONS = [
-  [1, 1],
-  [-1, 1],
-  [1, -1],
-  [-1, -1],
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [1, 0.5],
-  [-1, 0.5],
-  [1, -0.5],
-  [-1, -0.5],
-] as const;
-const COLLISION_PROBES: [number, number][] = PROBE_FRACTIONS.map(() => [0, 0]);
+/** A car's physics, in the shape of the driven car's: its numbers, its wheels and its outline. */
+export type CarSetup = typeof CAR;
 
 /**
- * Switches the physics to a car. The weight split sets where the centre of mass sits between the axles, and
- * yaw inertia scales with mass and how far the axles are from it.
+ * A car's setup from its spec and the measurements of its model. The weight split sets where the centre of mass
+ * sits between the axles, and yaw inertia scales with mass and how far the axles are from it.
  */
-export function useCar(spec: CarSpec, shape: CarShape): void {
+export function carSetup(spec: CarSpec, shape: CarShape, into: CarSetup = structuredClone(CAR)): CarSetup {
   const L = shape.frontAxle - shape.rearAxle;
   const B = spec.frontShare * L;
   const A = L - B;
   const centre = shape.frontAxle - A;
-  Object.assign(CAR, {
+  Object.assign(into, {
     m: spec.m,
     A,
     B,
@@ -97,11 +106,17 @@ export function useCar(spec: CarSpec, shape: CarShape): void {
     L,
     modelOffset: centre,
   });
-  WHEEL_POSITIONS[0] = [shape.halfTrack, A];
-  WHEEL_POSITIONS[1] = [-shape.halfTrack, A];
-  WHEEL_POSITIONS[2] = [shape.halfTrack, -B];
-  WHEEL_POSITIONS[3] = [-shape.halfTrack, -B];
-  PROBE_FRACTIONS.forEach(([x, z], i) => (COLLISION_PROBES[i] = [x * CAR.hw, z * (z > 0 ? CAR.nose : CAR.tail)]));
+  into.wheels[0] = [shape.halfTrack, A];
+  into.wheels[1] = [-shape.halfTrack, A];
+  into.wheels[2] = [shape.halfTrack, -B];
+  into.wheels[3] = [-shape.halfTrack, -B];
+  PROBE_FRACTIONS.forEach(([x, z], i) => (into.probes[i] = [x * into.hw, z * (z > 0 ? into.nose : into.tail)]));
+  return into;
+}
+
+/** Switches the driven car's physics to a car. */
+export function useCar(spec: CarSpec, shape: CarShape): void {
+  carSetup(spec, shape, CAR);
 }
 
 /** Wall line segments with a radius, and rotated boxes. Filled in while the world is built. */
@@ -139,7 +154,7 @@ const ROLLING_RESISTANCE = 0.014;
 const LAUNCH_SLIP = 0.15;
 
 function engineTorque(rpm: number): number {
-  const curve = CAR.torque;
+  const curve = setup.torque;
   for (let i = 1; i < curve.length; i++) {
     const [toRpm, toTorque] = curve[i];
     if (rpm <= toRpm) {
@@ -177,7 +192,7 @@ function solveTyre(w: number, rimSpeed: number): void {
   const grip =
     mu *
     load *
-    (1 - LOAD_SENSITIVITY * ((4 * load) / (CAR.m * GRAVITY) - 1)) *
+    (1 - LOAD_SENSITIVITY * ((4 * load) / (setup.m * GRAVITY) - 1)) *
     (1 - SLIDE_FADE * clamp(sliding / SLIDE_FADE_SPEED, 0, 1));
   const scale = (grip * gripCurve(slip)) / slip;
   tyre.fx = scale * slipX;
@@ -193,29 +208,30 @@ function solveSpin(from: number, to: number, momentum: number, inertia: number, 
   let lo = Math.min(0, momentum / inertia);
   let hi = Math.max(0, momentum / inertia);
   for (let w = from; w <= to; w++) {
-    lo = Math.min(lo, wheels[w].vLong / CAR.RW);
-    hi = Math.max(hi, wheels[w].vLong / CAR.RW);
+    lo = Math.min(lo, wheels[w].vLong / setup.RW);
+    hi = Math.max(hi, wheels[w].vLong / setup.RW);
   }
   for (let i = 0; i < 14; i++) {
     const mid = (lo + hi) / 2;
     let road = 0;
     for (let w = from; w <= to; w++) {
-      solveTyre(w, mid * CAR.RW);
+      solveTyre(w, mid * setup.RW);
       road += tyre.fx;
     }
-    if (inertia * mid - momentum + dt * road * CAR.RW + Math.sign(mid) * brakeImpulse > 0) hi = mid;
+    if (inertia * mid - momentum + dt * road * setup.RW + Math.sign(mid) * brakeImpulse > 0) hi = mid;
     else lo = mid;
   }
   return (lo + hi) / 2;
 }
 
-let fuelCut = false;
-/** How far the launch assist lets the throttle open, and the rears' slip ratio last step. */
-let launchCap = 1;
-let rearSlip = 0;
+/** The car being stepped and its setup: the driven car's, unless `physicsStep` is given another. */
+let car: Car = driven;
+let setup: CarSetup = CAR;
 
-export function physicsStep(dt: number, input: Controls): void {
-  const { m, A, B, L, H, RW } = CAR;
+export function physicsStep(dt: number, input: Controls, stepped: Car = driven, steppedSetup: CarSetup = CAR): void {
+  car = stepped;
+  setup = steppedSetup;
+  const { m, A, B, L, H, RW } = setup;
   const sinH = Math.sin(car.th);
   const cosH = Math.cos(car.th);
   const rightX = cosH;
@@ -227,7 +243,7 @@ export function physicsStep(dt: number, input: Controls): void {
   let surfaceDrag = 0;
   let kerbWheels = 0;
   for (let w = 0; w < 4; w++) {
-    const [right, forward] = WHEEL_POSITIONS[w];
+    const [right, forward] = setup.wheels[w];
     const surface = surfaceAt(car.x + rightX * right + sinH * forward, car.z + rightZ * right + cosH * forward);
     car.surf[w] = surface.kind;
     wheels[w].mu = surface.mu * (w < 2 ? FRONT_MU : REAR_MU);
@@ -245,9 +261,9 @@ export function physicsStep(dt: number, input: Controls): void {
   // down into first only near a standstill: a drift car pulls away in first and then lives in second and third.
   if (!reversing) {
     car.shiftT = Math.max(0, car.shiftT - dt);
-    const rpmAtSpeed = ((speed / RW) * CAR.gears[car.gear - 1] * CAR.final * 60) / TAU;
+    const rpmAtSpeed = ((speed / RW) * setup.gears[car.gear - 1] * setup.final * 60) / TAU;
     if (car.shiftT <= 0) {
-      if (rpmAtSpeed > CAR.redline - 400 && car.gear < CAR.gears.length) {
+      if (rpmAtSpeed > setup.redline - 400 && car.gear < setup.gears.length) {
         car.gear++;
         car.shiftT = 0.18;
       } else if (rpmAtSpeed < (car.gear === 2 ? 1100 : 3200) && car.gear > 1) {
@@ -256,21 +272,21 @@ export function physicsStep(dt: number, input: Controls): void {
       }
     }
   }
-  const ratio = (reversing ? -CAR.rev : CAR.gears[car.gear - 1]) * CAR.final;
+  const ratio = (reversing ? -setup.rev : setup.gears[car.gear - 1]) * setup.final;
   const brake = reversing ? input.gas : input.brake;
   const driftAngle = speed > 1.5 ? Math.atan2(vRight, Math.abs(vForward)) : 0;
 
   // With the assist on, pulling away in a straight line, the driver's foot holds the rears at the edge of
   // grip instead of lighting them up. Steer, pull the handbrake or get sideways and it's all throttle again.
   const launching = input.assist && !reversing && !input.hand && vForward < 20 && Math.abs(input.steer) < 0.2 && Math.abs(driftAngle) < 0.15;
-  launchCap = launching ? clamp(launchCap + dt * (rearSlip > LAUNCH_SLIP ? -8 : 4), 0.15, 1) : 1;
+  car.launchCap = launching ? clamp(car.launchCap + dt * (car.rearSlip > LAUNCH_SLIP ? -8 : 4), 0.15, 1) : 1;
 
   // A foot takes a moment to move, and the throttle shuts during a gear change.
-  const pedal = car.shiftT > 0 ? 0 : reversing ? input.brake : Math.min(input.gas, launchCap);
+  const pedal = car.shiftT > 0 ? 0 : reversing ? input.brake : Math.min(input.gas, car.launchCap);
   car.throttle += clamp(pedal - car.throttle, -dt * 14, dt * 5);
   // The turbo spins up with the exhaust and runs down slowly, so a quick gear change only dips the boost:
   // the pressure vents while the throttle is shut and comes straight back with the shaft still turning.
-  const exhaust = CAR.turbo ? car.throttle * clamp((car.rpm - 1800) / 2200, 0, 1) : 0;
+  const exhaust = setup.turbo ? car.throttle * clamp((car.rpm - 1800) / 2200, 0, 1) : 0;
   car.spool = lerp(car.spool, exhaust, 1 - Math.exp(-dt * (exhaust > car.spool ? 1.4 : 0.75)));
   const demand = Math.min(car.spool, car.throttle);
   car.boost = lerp(car.boost, demand, 1 - Math.exp(-dt * (demand > car.boost ? 8 : 6)));
@@ -279,12 +295,12 @@ export function physicsStep(dt: number, input: Controls): void {
   const gripLock = Math.atan((L * 11) / Math.max(speed * speed, 1)) + 0.12;
   const slide = input.hand ? 1 : clamp((Math.abs(driftAngle) - 0.25) / 0.35, 0, 1);
   // With the assist holding the countersteer, keys only need to trim it.
-  const slideLock = input.assist ? 0.45 : CAR.maxLock;
-  const lock = input.analog ? CAR.maxLock : lerp(Math.min(gripLock, CAR.maxLock), slideLock, slide);
+  const slideLock = input.assist ? 0.45 : setup.maxLock;
+  const lock = input.analog ? setup.maxLock : lerp(Math.min(gripLock, setup.maxLock), slideLock, slide);
   let steerTarget = input.steer * lock;
   // Caster: let go of the wheel and the fronts swing round to follow the direction of travel.
   if (input.assist && speed > 4 && vForward > 0) steerTarget += driftAngle * 0.85 * clamp(speed / 10, 0, 1);
-  steerTarget = clamp(steerTarget, -CAR.maxLock, CAR.maxLock);
+  steerTarget = clamp(steerTarget, -setup.maxLock, setup.maxLock);
   const steerRate = 5;
   car.delta += clamp(steerTarget - car.delta, -steerRate * dt, steerRate * dt);
   const delta = car.delta;
@@ -293,10 +309,10 @@ export function physicsStep(dt: number, input: Controls): void {
 
   // Weight transfer onto each wheel, from last step's accelerations.
   const pitchShift = (m * car.axb * H) / L / 2;
-  const rollShift = (m * car.ayb * H) / CAR.track;
+  const rollShift = (m * car.ayb * H) / setup.track;
   for (let w = 0; w < 4; w++) {
     const wheel = wheels[w];
-    const [right, forward] = WHEEL_POSITIONS[w];
+    const [right, forward] = setup.wheels[w];
     const front = w < 2;
     const axleLoad = (m * GRAVITY * (front ? B : A)) / L / 2;
     const roll = rollShift * (front ? FRONT_ROLL_SHARE : 1 - FRONT_ROLL_SHARE);
@@ -318,12 +334,12 @@ export function physicsStep(dt: number, input: Controls): void {
   }
 
   const engineRpm = car.rpm;
-  if (engineRpm > CAR.redline) fuelCut = true;
-  else if (engineRpm < CAR.redline - 150) fuelCut = false;
-  car.cut = fuelCut;
-  const fired = fuelCut ? 0 : car.throttle;
+  // The cut holds until the revs have fallen back a little.
+  if (engineRpm > setup.redline) car.cut = true;
+  else if (engineRpm < setup.redline - 150) car.cut = false;
+  const fired = car.cut ? 0 : car.throttle;
   let torque =
-    fired * engineTorque(engineRpm) * (CAR.turbo ? 0.55 + 0.45 * car.boost : 1) * DRIVELINE_EFFICIENCY -
+    fired * engineTorque(engineRpm) * (setup.turbo ? 0.55 + 0.45 * car.boost : 1) * DRIVELINE_EFFICIENCY -
     (1 - fired) * (18 + engineRpm * 0.011);
   if (engineRpm < IDLE_RPM) torque += (IDLE_RPM - engineRpm) * 0.4;
   const engineFree = (engineRpm * TAU) / 60 + (dt * torque) / ENGINE_INERTIA;
@@ -354,7 +370,7 @@ export function physicsStep(dt: number, input: Controls): void {
   let yawMoment = -car.r * 100;
   for (let w = 0; w < 4; w++) {
     const wheel = wheels[w];
-    const [right, forward] = WHEEL_POSITIONS[w];
+    const [right, forward] = setup.wheels[w];
     solveTyre(w, car.omega[Math.min(w, 2)] * RW);
     car.slip[w] = tyre.slip;
     car.slide[w] = tyre.sliding;
@@ -367,12 +383,12 @@ export function physicsStep(dt: number, input: Controls): void {
   }
 
   const rear = wheels[2];
-  rearSlip = Math.abs(axle * RW - rear.vLong) / Math.max(Math.abs(rear.vLong), Math.abs(axle * RW), MIN_SLIP_SPEED);
-  car.spin = lerp(car.spin, clamp((rearSlip - PEAK_SLIP_RATIO) * 2, 0, 1.3), 1 - Math.exp(-dt * 10));
+  car.rearSlip = Math.abs(axle * RW - rear.vLong) / Math.max(Math.abs(rear.vLong), Math.abs(axle * RW), MIN_SLIP_SPEED);
+  car.spin = lerp(car.spin, clamp((car.rearSlip - PEAK_SLIP_RATIO) * 2, 0, 1.3), 1 - Math.exp(-dt * 10));
   car.slipF = Math.abs(Math.atan2(wheels[0].vLat, Math.max(Math.abs(wheels[0].vLong), 2.2)));
   car.slipR = Math.abs(Math.atan2(rear.vLat, Math.max(Math.abs(rear.vLong), 2.2)));
 
-  const dragCoefficient = CAR.drag * speed + m * surfaceDrag + (ROLLING_RESISTANCE * m * GRAVITY) / Math.max(speed, 1);
+  const dragCoefficient = setup.drag * speed + m * surfaceDrag + (ROLLING_RESISTANCE * m * GRAVITY) / Math.max(speed, 1);
   // Gravity along the slope: the track climbs and falls about 5.5 m round the lap, up to 8% in places.
   const [riseX, riseZ] = slopeAt(car.x, car.z);
   const fxWorld = forceForward * sinH + forceRight * rightX - car.vx * dragCoefficient - m * GRAVITY * riseX;
@@ -380,7 +396,7 @@ export function physicsStep(dt: number, input: Controls): void {
 
   car.vx += (fxWorld / m) * dt;
   car.vz += (fzWorld / m) * dt;
-  car.r += (yawMoment / CAR.I) * dt;
+  car.r += (yawMoment / setup.I) * dt;
   const stopped = Math.abs(vForward) < 0.4;
   if (stopped && car.throttle < 0.05 && (brake > 0.05 || input.hand || speed < 0.25)) {
     car.vx *= 0.85;
@@ -506,7 +522,7 @@ function resolveCollisions(prevX: number, prevZ: number, prevTh: number): void {
   let contactX = 0;
   let contactZ = 0;
   let hits = 0;
-  for (const [right, forward] of COLLISION_PROBES) {
+  for (const [right, forward] of setup.probes) {
     const x = car.x + rightX * right + sinH * forward;
     const z = car.z + rightZ * right + cosH * forward;
     const contact = contactAt(x, z);
@@ -526,8 +542,9 @@ function resolveCollisions(prevX: number, prevZ: number, prevTh: number): void {
   let len = Math.hypot(normalX, normalZ);
   if (len < 0.001) {
     // Opposing contacts cancelled out; head for the centreline instead.
-    normalX = track.X[game.idx] - car.x;
-    normalZ = track.Z[game.idx] - car.z;
+    const home = car === driven ? game.idx : nearestOnTrack(car.x, car.z).i;
+    normalX = track.X[home] - car.x;
+    normalZ = track.Z[home] - car.z;
     len = Math.hypot(normalX, normalZ) || 1;
   }
   normalX /= len;
@@ -546,10 +563,10 @@ function resolveCollisions(prevX: number, prevZ: number, prevTh: number): void {
   const closing = pointVx * normalX + pointVz * normalZ;
   if (closing < 0) {
     const lever = armZ * normalX - armX * normalZ;
-    const impulse = (-(1 + 0.22) * closing) / (1 / CAR.m + (lever * lever) / CAR.I);
-    car.vx += (impulse * normalX) / CAR.m;
-    car.vz += (impulse * normalZ) / CAR.m;
-    car.r += (lever * impulse) / CAR.I;
+    const impulse = (-(1 + 0.22) * closing) / (1 / setup.m + (lever * lever) / setup.I);
+    car.vx += (impulse * normalX) / setup.m;
+    car.vz += (impulse * normalZ) / setup.m;
+    car.r += (lever * impulse) / setup.I;
 
     // Scrub some speed along the wall.
     const alongX = -normalZ;

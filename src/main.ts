@@ -7,9 +7,11 @@ import { updateEffects, updateSmoke } from './effects';
 import { respawn, togglePause, updateLap, updateScoring } from './game';
 import { buildMask, paintGround, solidAt, surfaceAt } from './ground';
 import { buildMinimap, updateHud } from './hud';
+import { followDriven, sim, stepWorld } from './hooks';
 import { bindKeyboard, bindTouch, readControls } from './input';
 import { initMenu, selectCar } from './menu';
-import { physicsStep } from './physics';
+import { physicsStep, PHYSICS_STEP } from './physics';
+import { showOthers } from './players';
 import { adaptResolution, camera, farScene, renderer, renderFrame, scene } from './stage';
 import { app, car, controls, game, options } from './state';
 import { track } from './track';
@@ -44,7 +46,6 @@ declare global {
   }
 }
 
-const PHYSICS_STEP = 1 / 240;
 const MAX_STEPS_PER_FRAME = 14;
 
 const loadMsg = byId('loadMsg');
@@ -67,18 +68,23 @@ function frame(now: number): void {
   lastFrame = now;
 
   if (app.mode === 'play') {
-    readControls(dt);
-    accumulator += dt;
-    let steps = 0;
-    while (accumulator >= PHYSICS_STEP && steps < MAX_STEPS_PER_FRAME) {
-      physicsStep(PHYSICS_STEP, controls);
-      accumulator -= PHYSICS_STEP;
-      steps++;
+    // Unless something outside the game reads the keys and steps the cars (its hooks), the game does.
+    if (!sim.sampling) readControls(dt);
+    if (sim.simulating && !sim.driven) {
+      accumulator += dt;
+      let steps = 0;
+      while (accumulator >= PHYSICS_STEP && steps < MAX_STEPS_PER_FRAME) {
+        stepWorld(PHYSICS_STEP, controls);
+        accumulator -= PHYSICS_STEP;
+        steps++;
+      }
+      if (steps === MAX_STEPS_PER_FRAME) accumulator = 0;
     }
-    if (steps === MAX_STEPS_PER_FRAME) accumulator = 0;
     game.now += dt;
     updateLap();
     updateScoring(dt);
+    showOthers(dt, sim.simulating);
+    followDriven(dt);
     syncCar(dt);
     updateEffects(dt);
     updateCamera(dt);
@@ -86,6 +92,8 @@ function frame(now: number): void {
   } else {
     // Slow orbit behind the menu.
     const orbit = now * 12e-5;
+    showOthers(dt, sim.simulating);
+    followDriven(dt);
     syncCar(dt);
     updateSmoke(dt);
     const ground = heightAt(car.x, car.z);
@@ -127,6 +135,7 @@ async function boot(): Promise<void> {
     solidAt,
     view: { renderer, scene, camera, farScene, render: renderFrame, cullScenery, selectCar },
   };
+  sim.ready = true;
   requestAnimationFrame(frame);
 }
 

@@ -17,7 +17,8 @@ export interface Controls {
 
 export const controls: Controls = { steer: 0, gas: 0, brake: 0, hand: false, analog: false, assist: true };
 
-export const car = {
+/** A car's state: what the physics steps and the view draws. The driven car is `car`; others are made the same way. */
+export const newCar = () => ({
   x: 0,
   z: 0,
   /** Heading; 0 faces +z. */
@@ -61,7 +62,15 @@ export const car = {
   /** Speed along a wall while rubbing it, easing to 0 after, and what the car last touched. */
   scrape: 0,
   hitKind: 'rail' as HitKind,
-};
+  /** How far the launch assist lets the throttle open, and the rears' slip ratio last step. */
+  launchCap: 1,
+  rearSlip: 0,
+  /** The driver's respawns this car has been through, so a respawn asked for once happens once. */
+  spawn: 0,
+});
+export type Car = ReturnType<typeof newCar>;
+
+export const car = newCar();
 
 export const store = {
   get<T>(key: string, fallback: T): T {
@@ -94,6 +103,8 @@ export const app = {
   mode: 'menu' as 'menu' | 'play',
   cam: store.get('cam', 0),
   started: false,
+  /** The player this screen drives: 1 alone, or whichever the game was told. */
+  player: 1,
 };
 
 export interface Chain {
@@ -119,4 +130,7 @@ export const game = {
   lapValid: true,
   lat: 0,
   angle: 0,
+  /** Respawns this screen's driver has asked for, and whether the last one was to the grid. */
+  spawns: 0,
+  toGrid: false,
 };

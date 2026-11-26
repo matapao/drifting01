@@ -4,25 +4,39 @@ import { byId } from './dom';
 import { skids } from './effects';
 import { flashChainLost, formatTime, showToast } from './hud';
 import { viewCanvas } from './stage';
-import { app, car, game, options, recordKey, store } from './state';
+import { app, car, type Car, game, options, recordKey, store } from './state';
 import { lapHeading, nearestOnTrack, track } from './track';
 import { LAP_DIRECTION } from './track-data';
 
-/** Puts the car on the centreline: at the nearest point, or on the grid before the start line. */
-export function respawn(toGrid = false): void {
+/** Metres between places on the grid, one behind the other. */
+const GRID_GAP = 9;
+
+/**
+ * Puts a car on the centreline, stopped: at the nearest point, or on the grid before the start line, in the
+ * place of the player driving it. Returns the station.
+ */
+export function placeCar(body: Car, toGrid: boolean, player: number): number {
   const n = track.N;
-  const i = toGrid ? (game.startIdx - 30 * LAP_DIRECTION + n) % n : nearestOnTrack(car.x, car.z).i;
-  car.x = track.X[i];
-  car.z = track.Z[i];
-  car.th = lapHeading(i);
-  car.vx = car.vz = car.r = car.delta = 0;
-  car.gear = 1;
-  car.spin = 0;
-  car.boost = car.spool = 0;
-  car.omega.fill(0);
-  car.axb = 0;
-  car.ayb = 0;
-  game.idx = i;
+  const back = 30 + Math.round((((player - 1) % 8) * GRID_GAP) / track.step);
+  const i = toGrid ? (((game.startIdx - back * LAP_DIRECTION) % n) + n) % n : nearestOnTrack(body.x, body.z).i;
+  body.x = track.X[i];
+  body.z = track.Z[i];
+  body.th = lapHeading(i);
+  body.vx = body.vz = body.r = body.delta = 0;
+  body.gear = 1;
+  body.spin = 0;
+  body.boost = body.spool = 0;
+  body.omega.fill(0);
+  body.axb = 0;
+  body.ayb = 0;
+  return i;
+}
+
+/** Puts the driven car back on the centreline: at the nearest point, or on the grid before the start line. */
+export function respawn(toGrid = false): void {
+  game.idx = placeCar(car, toGrid, app.player);
+  car.spawn = ++game.spawns;
+  game.toGrid = toGrid;
   if (game.chain) dropChain('Chain lost');
   if (!toGrid) {
     game.lapValid = false;

@@ -8,9 +8,9 @@ import {
 } from 'three';
 import { updateAudio } from './audio';
 import { clamp, rand } from './math';
-import { WHEEL_POSITIONS } from './physics';
+import { CAR, type CarSetup } from './physics';
 import { renderer, scene } from './stage';
-import { car, controls } from './state';
+import { car, type Car, controls } from './state';
 import { heightAt } from './terrain';
 
 const MAX_SKID_QUADS = 5e3;
@@ -18,6 +18,10 @@ const MAX_PUFFS = 420;
 
 const dynamicAttribute = (array: Float32Array, itemSize: number) =>
   new BufferAttribute(array, itemSize).setUsage(DynamicDrawUsage);
+
+/** Where each wheel's skid strip last reached, for one car. */
+export const skidStrips = (): ({ x: number; z: number; L: number[]; R: number[]; a: number } | null)[] => [null, null, null, null];
+export type SkidStrips = ReturnType<typeof skidStrips>;
 
 /** Ring buffer of dark quads on the road, one strip per wheel. */
 export const skids = (() => {
@@ -51,15 +55,15 @@ export const skids = (() => {
   };
 
   let head = 0;
-  const lastMark: ({ x: number; z: number; L: number[]; R: number[]; a: number } | null)[] = [null, null, null, null];
+  const lastMark = skidStrips();
 
   return {
-    add(wheel: number, x: number, z: number, dirX: number, dirZ: number, alpha: number): void {
+    add(wheel: number, x: number, z: number, dirX: number, dirZ: number, alpha: number, strips = lastMark): void {
       const halfX = -dirZ * 0.11;
       const halfZ = dirX * 0.11;
       const left = [x + halfX, z + halfZ];
       const right = [x - halfX, z - halfZ];
-      const last = lastMark[wheel];
+      const last = strips[wheel];
       if (last && Math.hypot(x - last.x, z - last.z) < 0.22) return;
       if (last && Math.hypot(x - last.x, z - last.z) < 1.5) {
         const quad = head;
@@ -72,11 +76,11 @@ export const skids = (() => {
         alphas.set([last.a, alpha, alpha, last.a], quad * 4);
         markDirty();
       }
-      lastMark[wheel] = { x, z, L: left, R: right, a: alpha };
+      strips[wheel] = { x, z, L: left, R: right, a: alpha };
     },
     /** Ends the strip, so the next mark starts a new one. */
-    lift(wheel: number): void {
-      lastMark[wheel] = null;
+    lift(wheel: number, strips = lastMark): void {
+      strips[wheel] = null;
     },
     clear(): void {
       positions.fill(0);
@@ -161,6 +165,15 @@ export const updateSmoke = (dt: number): void => smoke.update(dt);
 
 /** Skid marks and smoke, driven by how hard each wheel is sliding; then the sound. */
 export function updateEffects(dt: number): void {
+  tyreEffects(car, CAR, controls.gas, controls.hand, undefined, dt);
+  smoke.update(dt);
+  smoke.mat.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() * 0.55;
+
+  updateAudio(dt);
+}
+
+/** Skid marks and smoke from a car's tyres, by how hard each is sliding, with its driver's gas and handbrake. */
+export function tyreEffects(car: Car, setup: CarSetup, gas: number, hand: boolean, strips: SkidStrips | undefined, dt: number): void {
   const sinH = Math.sin(car.th);
   const cosH = Math.cos(car.th);
   const rightX = cosH;
@@ -169,21 +182,21 @@ export function updateEffects(dt: number): void {
   const vForward = car.vx * sinH + car.vz * cosH;
   const rearSlip = clamp((car.slipR - 0.12) * 2.2, 0, 1) * clamp(speed / 6, 0, 1);
   const frontSlip = clamp((car.slipF - 0.2) * 2, 0, 1) * clamp(speed / 6, 0, 1);
-  const spin = clamp(car.spin, 0, 1) * (Math.abs(vForward) > 0.5 || controls.gas > 0.5 ? 1 : 0);
-  const locked = controls.hand && Math.abs(vForward) > 1 ? 0.8 : 0;
+  const spin = clamp(car.spin, 0, 1) * (Math.abs(vForward) > 0.5 || gas > 0.5 ? 1 : 0);
+  const locked = hand && Math.abs(vForward) > 1 ? 0.8 : 0;
   const rearSlide = Math.max(rearSlip, spin, locked);
   const dirX = speed > 0.5 ? car.vx / speed : sinH;
   const dirZ = speed > 0.5 ? car.vz / speed : cosH;
 
   for (let w = 0; w < 4; w++) {
     const slide = w < 2 ? frontSlip * 0.7 : rearSlide;
-    const [right, forward] = WHEEL_POSITIONS[w];
+    const [right, forward] = setup.wheels[w];
     const x = car.x + rightX * right + sinH * forward;
     const z = car.z + rightZ * right + cosH * forward;
     const surface = car.surf[w];
     const paved = surface === 'tarmac' || surface === 'kerb';
-    if (slide > 0.25 && paved) skids.add(w, x, z, dirX, dirZ, clamp(0.25 + slide * 0.5, 0, 0.75));
-    else skids.lift(w);
+    if (slide > 0.25 && paved) skids.add(w, x, z, dirX, dirZ, clamp(0.25 + slide * 0.5, 0, 0.75), strips);
+    else skids.lift(w, strips);
 
     if (w >= 2) {
       const dirt = !paved;
@@ -193,9 +206,4 @@ export function updateEffects(dt: number): void {
       while (puffs-- > 0) smoke.emit(x, z, car.vx, car.vz, strength, dirt);
     }
   }
-
-  smoke.update(dt);
-  smoke.mat.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() * 0.55;
-
-  updateAudio(dt);
 }

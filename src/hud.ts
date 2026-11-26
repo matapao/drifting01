@@ -1,7 +1,8 @@
 import { byId } from './dom';
 import { clamp } from './math';
 import { CAR } from './physics';
-import { car, game } from './state';
+import { others } from './players';
+import { car, type Car, game } from './state';
 import { edgePoint, track } from './track';
 
 const hud = {
@@ -114,10 +115,16 @@ function drawMinimap(): void {
   const ctx = minimap.cv.getContext('2d')!;
   ctx.clearRect(0, 0, minimap.cv.width, minimap.cv.height);
   if (minimap.bg) ctx.drawImage(minimap.bg, 0, 0);
+  // Any other cars on the track, under the driven one.
+  for (const other of others.values()) if (other.placed) drawMarker(ctx, other.body, 'rgba(242,240,234,0.9)');
+  drawMarker(ctx, car, '#f2c230');
+}
+
+function drawMarker(ctx: CanvasRenderingContext2D, at: Car, colour: string): void {
   ctx.save();
-  ctx.translate(car.x * minimap.scale + minimap.ox, car.z * minimap.scale + minimap.oz);
-  ctx.rotate(-car.th);
-  ctx.fillStyle = '#f2c230';
+  ctx.translate(at.x * minimap.scale + minimap.ox, at.z * minimap.scale + minimap.oz);
+  ctx.rotate(-at.th);
+  ctx.fillStyle = colour;
   ctx.beginPath();
   ctx.moveTo(0, 6);
   ctx.lineTo(4, -4);

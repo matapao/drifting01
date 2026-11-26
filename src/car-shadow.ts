@@ -5,7 +5,7 @@
 
 import { CanvasTexture, CustomBlending, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SrcColorFactor, SRGBColorSpace, ZeroFactor } from 'three';
 import { lerp } from './math';
-import { CAR, WHEEL_POSITIONS } from './physics';
+import { CAR, type CarSetup } from './physics';
 
 /** How far past the body the shade reaches, in metres. */
 const SPILL = 0.42;
@@ -18,15 +18,15 @@ const CORNER = 0.35;
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-/** A shadow for the current car, to add to the car's root: on the ground, its +z forward and +x to the right. */
-export function carShadow(): Mesh<PlaneGeometry, MeshBasicMaterial> {
-  const bodyHalfWidth = CAR.hw / 0.95;
+/** A shadow for a car, the driven one unless told, to add to its root: on the ground, its +z forward and +x to the right. */
+export function carShadow(setup: CarSetup = CAR): Mesh<PlaneGeometry, MeshBasicMaterial> {
+  const bodyHalfWidth = setup.hw / 0.95;
   const halfWidth = bodyHalfWidth + SPILL;
-  const front = CAR.nose + SPILL;
-  const back = CAR.tail + SPILL;
+  const front = setup.nose + SPILL;
+  const back = setup.tail + SPILL;
   const length = front + back;
-  const middle = (CAR.nose - CAR.tail) / 2;
-  const bodyHalfLength = (CAR.nose + CAR.tail) / 2;
+  const middle = (setup.nose - setup.tail) / 2;
+  const bodyHalfLength = (setup.nose + setup.tail) / 2;
 
   // Worked out for each pixel, in metres: x across the car, rows from the tail (the plane's far edge as laid down).
   const canvas = document.createElement('canvas');
@@ -43,7 +43,7 @@ export function carShadow(): Mesh<PlaneGeometry, MeshBasicMaterial> {
       const qz = Math.abs(z - middle) - (bodyHalfLength - CORNER);
       const outside = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - CORNER;
       let light = outside > 0 ? lerp(AT_EDGE, 1, smooth(outside / SPILL)) : lerp(AT_EDGE, UNDER, smooth(-outside / 0.6));
-      for (const [right, forward] of WHEEL_POSITIONS) {
+      for (const [right, forward] of setup.wheels) {
         light *= lerp(UNDER_TYRE, 1, smooth(Math.hypot((x - right) / 0.32, (z - forward) / 0.48)));
       }
       const o = (row * canvas.width + column) * 4;
