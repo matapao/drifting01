@@ -9,7 +9,7 @@ export interface CarSpec {
   id: string;
   name: string;
   blurb: string;
-  /** Packed model, or null for the textured retro car. */
+  /** Packed model, or null when its file isn't in this build. */
   model: string | null;
   /** Mass with driver: the road car's, stripped, caged and with its swaps. */
   m: number;
@@ -32,39 +32,6 @@ export interface CarSpec {
 }
 
 const ALL_CARS: CarSpec[] = [
-  {
-    id: 'retro',
-    name: 'Pro-am',
-    blurb: 'A typical pro-am build: turbo, locked diff, 450 hp.',
-    model: null,
-    m: 1250,
-    frontShare: 0.52,
-    H: 0.48,
-    dragArea: 0.64,
-    // A 240SX five-speed; its 4.08 final drive on 205/55R16 tyres gears the same as 3.7 on these smaller ones.
-    gears: [3.32, 1.9, 1.31, 1, 0.76],
-    final: 3.7,
-    rev: 3.38,
-    redline: 7500,
-    torque: [
-      [1000, 200],
-      [2000, 320],
-      [3000, 470],
-      [4000, 550],
-      [4500, 560],
-      [5500, 540],
-      [6800, 470],
-      [7500, 420],
-    ],
-    turbo: true,
-    power: '450 hp',
-    credit: {
-      title: 'Retro Car With Interior (PSX asset)',
-      author: 'Bricchi Games',
-      url: 'https://bricchi-games.itch.io/retro-car-with-interior',
-      licence: 'CC BY 4.0',
-    },
-  },
   {
     id: '180sx',
     name: '180SX',
@@ -270,10 +237,14 @@ const ALL_CARS: CarSpec[] = [
   },
 ];
 
-/** The cars this build can show: the Pro-am always, the packed cars when their files are here. */
-export const CARS: CarSpec[] = ALL_CARS.filter((spec) => spec.id === 'retro' || spec.model);
+/** The cars this build can show: those whose packed models are here. */
+export const CARS: CarSpec[] = ALL_CARS.filter((spec) => spec.model);
 
-export const carById = (id: string): CarSpec => CARS.find((car) => car.id === id) ?? CARS[0];
+/** The car a first drive starts in: the R32, or the first car offered if this build has no R32. */
+export const DEFAULT_CAR: CarSpec = CARS.find((car) => car.id === 'r32') ?? CARS[0];
+
+/** A car by its id; an id this build doesn't offer, such as a car saved by an earlier build, gives the default car. */
+export const carById = (id: string): CarSpec => CARS.find((car) => car.id === id) ?? DEFAULT_CAR;
 
 /** A car's body as the physics needs it, measured from its model. Lengths along the car are from its model origin. */
 export interface CarShape {
@@ -288,14 +259,17 @@ export interface CarShape {
   length: number;
 }
 
-/** The retro car model, measured at its 4.73 m length. */
-export const RETRO_SHAPE: CarShape = {
-  frontAxle: 1.281,
-  rearAxle: -1.123,
-  halfTrack: 0.709,
-  RW: 0.289,
-  width: 1.709,
-  nose: 2.365,
-  tail: -2.365,
-  length: 4.73,
+/**
+ * The R32's body as the game measures it from its model: what a car drives with before its own model has loaded,
+ * such as another player's car until its driver's choice is known.
+ */
+export const DEFAULT_SHAPE: CarShape = {
+  frontAxle: 1.3075,
+  rearAxle: -1.3075,
+  halfTrack: 0.7578,
+  RW: 0.3301,
+  width: 1.868,
+  nose: 2.252,
+  tail: -2.272,
+  length: 4.525,
 };

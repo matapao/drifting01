@@ -1,29 +1,16 @@
 import {
-  Box3,
+  type Box3,
   BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
   CircleGeometry,
-  Color,
   DoubleSide,
   Group,
-  LoadingManager,
   type Material,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
   RingGeometry,
-  SRGBColorSpace,
-  type Texture,
-  TextureLoader,
   Vector3,
 } from 'three';
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import carEmissiveUrl from './assets/car/car-emissive.png';
-import carPaintBaseUrl from './assets/car/car-paint-base.jpg';
-import carPaintMaskUrl from './assets/car/car-paint-mask.png';
-import carModelUrl from './assets/car/retro-car.fbx?url';
 import { CAGE_HOOP, columnTach, fittedCabin, type Gauge, type Glasshouse, glasshouseOf, rollCage } from './car-cabin';
 import { carEnv, FINISHES } from './car-finish';
 import { type CarFit, type FitWish, fitCar, profileOf, type WheelProfile, type WheelSize } from './car-fit';
@@ -35,29 +22,21 @@ import {
   bannerGlass,
   type BodyPoints,
   bodyPaint,
-  CABIN_SIDE,
   camberOf,
   type CarBox,
   type CarStyle,
   driftFinishes,
   driftLookOf,
-  type Livery,
-  LIVERY_PARS,
-  LIVERY_VERTEX,
-  liveryUniforms,
   paintLivery,
 } from './car-style';
 import { driftWheel } from './car-wheels';
-import { carById, type CarShape, type CarSpec, RETRO_SHAPE } from './cars';
+import { carById, type CarShape, type CarSpec, DEFAULT_CAR, DEFAULT_SHAPE } from './cars';
 import { clamp, lerp } from './math';
 import { CAR, type CarSetup, useCar } from './physics';
 import { carShadow } from './car-shadow';
 import { scene } from './stage';
 import { car, type Car, controls, store } from './state';
 import { heightAt, slopeAt } from './terrain';
-
-/** Real length of the car in metres; the model is scaled to it. */
-const CAR_LENGTH = 4.73;
 
 /** Steering wheel turns per front wheel turn: a quick rack, about one and a half turns to full lock. */
 const STEERING_RATIO = 9;
@@ -83,10 +62,6 @@ const driftWish = (id: string): FitWish => ({
 });
 const NO_FIT: CarFit = { drop: 0, spacer: [0, 0], roll: 0.045, pitch: 0.03, shake: 0.012, steer: [STOCK_WISH.steer, STOCK_WISH.steer] };
 
-/** Stands in for every texture the FBX refers to: the paint material supplies its own. */
-const BLANK_PNG =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-
 /** The paints on offer; the metallic ones have flake in them. */
 export const CAR_COLOURS: readonly (readonly [name: string, colour: number, metallic: boolean])[] = [
   ['Signal white', 0xf1efe8, false],
@@ -107,159 +82,6 @@ export const carStyle = (): CarStyle => style;
 export function setCarStyle(next: CarStyle): void {
   style = next;
   store.set('style', next);
-}
-
-interface Part {
-  geo: BufferGeometry;
-  /** One flag per material slot: is it window glass? */
-  glass: boolean[];
-  pos: Vector3;
-}
-
-interface CarAsset {
-  tex: { base: Texture; mask: Texture; emissive: Texture };
-  wheels: Part[];
-  steering: Part | null;
-  body: Part[];
-}
-
-async function loadCarAsset(): Promise<CarAsset> {
-  const buffer = await (await fetch(carModelUrl)).arrayBuffer();
-  const manager = new LoadingManager();
-  manager.setURLModifier(() => BLANK_PNG);
-  const model = new FBXLoader(manager).parse(buffer, '');
-
-  const textures = new TextureLoader();
-  const [base, mask, emissive] = await Promise.all([
-    textures.loadAsync(carPaintBaseUrl),
-    textures.loadAsync(carPaintMaskUrl),
-    textures.loadAsync(carEmissiveUrl),
-  ]);
-  base.colorSpace = SRGBColorSpace;
-  emissive.colorSpace = SRGBColorSpace;
-  model.updateMatrixWorld(true);
-
-  const parts: Record<string, { geo: BufferGeometry; glass: boolean[] }> = {};
-  const bounds = new Box3();
-  model.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    const geo = (object.geometry as BufferGeometry).clone();
-    geo.applyMatrix4(object.matrixWorld);
-    geo.computeBoundingBox();
-    bounds.union(geo.boundingBox!);
-    const materials: Material[] = Array.isArray(object.material) ? object.material : [object.material];
-    parts[object.name.toLowerCase()] = { geo, glass: materials.map((m) => /window|glass/i.test(m.name)) };
-  });
-
-  // Sit the car on the ground at its real length, centred.
-  const size = bounds.getSize(new Vector3());
-  const scale = CAR_LENGTH / Math.max(size.z, 1e-6);
-  const centre = bounds.getCenter(new Vector3());
-  for (const part of Object.values(parts)) {
-    part.geo.translate(-centre.x, -bounds.min.y, -centre.z);
-    part.geo.scale(scale, scale, scale);
-    part.geo.computeBoundingBox();
-  }
-
-  /** Takes a moving part out of the body, re-centred so it can spin about its own middle. */
-  const take = (name: string): Part | null => {
-    const part = parts[name.toLowerCase()];
-    if (!part) return null;
-    delete parts[name.toLowerCase()];
-    const pos = part.geo.boundingBox!.getCenter(new Vector3());
-    part.geo.translate(-pos.x, -pos.y, -pos.z);
-    return { geo: part.geo, glass: part.glass, pos };
-  };
-  const wheels = ['L_Tire_front', 'R_Tire_Front', 'L_Tire_Back', 'R_Tire_Back'].map((name) => take(name)!);
-  const steering = take('Steering_wheel');
-  return { tex: { base, mask, emissive }, wheels, steering, body: [mergeBody(Object.values(parts))] };
-}
-
-/** The body's eighty-odd meshes as one, its paint first and its glass after, so it draws in two calls. */
-function mergeBody(parts: { geo: BufferGeometry; glass: boolean[] }[]): Part {
-  const sets: BufferGeometry[][] = [[], []];
-  for (const { geo, glass } of parts) {
-    const flat = geo.index ? geo.toNonIndexed() : geo;
-    const count = flat.attributes.position.count;
-    const groups = flat.groups.length ? flat.groups : [{ start: 0, count, materialIndex: 0 }];
-    for (const g of groups) {
-      const piece = new BufferGeometry();
-      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) {
-        const attribute = flat.attributes[name];
-        const array = attribute ? attribute.array.slice(g.start * size, (g.start + g.count) * size) : new Float32Array(g.count * size);
-        piece.setAttribute(name, new BufferAttribute(array, size));
-      }
-      sets[glass[g.materialIndex ?? 0] ? 1 : 0].push(piece);
-    }
-  }
-  const kept = sets.filter((set) => set.length);
-  const geo = mergeGeometries(kept.map((set) => mergeGeometries(set)), true);
-  geo.computeBoundingBox();
-  return { geo, glass: kept.map((set) => set === sets[1]), pos: new Vector3() };
-}
-
-/** The car's texture, tinted through a paint mask (and the livery), with brake lights that brighten via `lightsR`. */
-function createPaintMaterial(asset: CarAsset, colour: number, livery: Livery | null, box: CarBox): MeshStandardMaterial {
-  const uniforms = {
-    paintColor: { value: new Color(colour) },
-    paintMask: { value: asset.tex.mask },
-    lightsR: { value: 1 },
-    ...liveryUniforms(livery, box),
-  };
-  const material = new MeshStandardMaterial({
-    map: asset.tex.base,
-    emissiveMap: asset.tex.emissive,
-    emissive: 0xffffff,
-    emissiveIntensity: 1.1,
-    roughness: 0.42,
-    metalness: 0.15,
-    envMap: carEnv,
-    side: DoubleSide,
-  });
-  material.userData.u = uniforms;
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader =
-      `varying vec3 vObjPos;
-varying vec3 vCarPos;
-varying vec3 vCarNormal;
-` +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-  vObjPos = position;
-  ${LIVERY_VERTEX}`,
-      );
-    shader.fragmentShader =
-      `uniform vec3 paintColor;
-uniform sampler2D paintMask;
-uniform float lightsR;
-varying vec3 vObjPos;
-` +
-      shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${LIVERY_PARS}`)
-        .replace(
-          '#include <map_fragment>',
-          `
-        #ifdef USE_MAP
-          vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-          float pm = texture2D( paintMask, vMapUv ).r;
-          vec4 livery = liveryAt();
-          vec3 tint = mix( paintColor, livery.rgb, livery.a );
-          sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * tint, pm );
-          diffuseColor *= sampledDiffuseColor;
-        #endif
-        ${CABIN_SIDE}`,
-        )
-        .replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
-  totalEmissiveRadiance *= vObjPos.z > 0.0 ? 1.0 : lightsR;
-  if (!gl_FrontFacing) totalEmissiveRadiance *= 0.0;`,
-        );
-  };
-  material.customProgramCacheKey = () => 'drift-car-paint';
-  return material;
 }
 
 const glassMaterial = FINISHES.glass;
@@ -297,14 +119,15 @@ function closeWheel(wheel: Mesh, side: number): void {
 
 /** A car's model, and what's measured from it once: its glasshouse, and its wheels and the skin round them. */
 type CarVisual =
-  | { kind: 'retro'; asset: CarAsset; wheels: WheelSize[]; skin: Float32Array }
   | { kind: 'packed'; car: PackedCar; house: Glasshouse | null; roofed: boolean; wheels: WheelSize[]; skin: Float32Array }
   | { kind: 'box' };
 
 /** Each car's model is fetched the first time it's picked, then kept. */
 const visuals = new Map<string, Promise<CarVisual>>();
 let visual: CarVisual = { kind: 'box' };
-let visualId = 'retro';
+let visualId = DEFAULT_CAR.id;
+// Until a car's model has loaded, the driven car has the default car's physics, and a box for a body.
+useCar(DEFAULT_CAR, DEFAULT_SHAPE);
 
 /** A car in the scene: the driven car's, or another player's. */
 const newRig = () => ({
@@ -373,43 +196,22 @@ function wheelSize(mesh: PackedMesh, radius: number): WheelSize {
 }
 
 async function loadVisual(spec: CarSpec): Promise<CarVisual> {
-  if (spec.model) {
-    const packed = await loadPackedCar(spec.model, spec.id);
-    const house = glasshouseOf(glassPoints(packed));
-    const skin = skinOf(packed);
-    return {
-      kind: 'packed',
-      car: packed,
-      house: house.halfWidth ? house : null,
-      roofed: hasRoof(skin, house),
-      wheels: packed.wheelMeshes.map((mesh, i) => wheelSize(mesh, packed.wheels[i].radius)),
-      skin,
-    };
-  }
-  try {
-    const asset = await loadCarAsset();
-    const skin: number[] = [];
-    for (const part of asset.body) {
-      const position = part.geo.attributes.position.array;
-      for (let i = 0; i < position.length; i++) skin.push(position[i]);
-    }
-    const wheels = asset.wheels.map(({ geo, pos }) => {
-      const box = geo.boundingBox!;
-      const radius = (box.max.y - box.min.y) / 2;
-      const [a, b] = [Math.abs(pos.x + box.min.x), Math.abs(pos.x + box.max.x)];
-      const profile = profileOf(geo.attributes.position.array, Math.sign(pos.x) || 1);
-      return { x: pos.x, y: pos.y, z: pos.z, radius, inner: Math.min(a, b), outer: Math.max(a, b), profile };
-    });
-    return { kind: 'retro', asset, wheels, skin: new Float32Array(skin) };
-  } catch (err) {
-    // The game still runs without the model, with a box for a car.
-    console.warn('Car model failed, using a stand-in', err);
-    return { kind: 'box' };
-  }
+  if (!spec.model) throw new Error(`The ${spec.name} has no model in this build`);
+  const packed = await loadPackedCar(spec.model, spec.id);
+  const house = glasshouseOf(glassPoints(packed));
+  const skin = skinOf(packed);
+  return {
+    kind: 'packed',
+    car: packed,
+    house: house.halfWidth ? house : null,
+    roofed: hasRoof(skin, house),
+    wheels: packed.wheelMeshes.map((mesh, i) => wheelSize(mesh, packed.wheels[i].radius)),
+    skin,
+  };
 }
 
 function shapeOf(v: CarVisual): CarShape {
-  if (v.kind !== 'packed') return RETRO_SHAPE;
+  if (v.kind !== 'packed') return DEFAULT_SHAPE;
   const { wheels, width, front, rear, length } = v.car;
   return {
     frontAxle: wheels[0].z,
@@ -517,23 +319,6 @@ function eyeFrom(hub: Vector3, axis: Vector3, roof: number): Vector3 {
   const eye = hub.clone().addScaledVector(back, 0.5);
   eye.y = Math.min(hub.y + 0.29, roof - 0.14);
   return eye;
-}
-
-function boxOfRetro(asset: CarAsset): CarBox {
-  const bounds = new Box3();
-  for (const part of asset.body) bounds.union(part.geo.boundingBox!);
-  const [frontLeft, , rearLeft] = asset.wheels;
-  const radius = frontLeft.geo.boundingBox!.max.y;
-  return {
-    rear: bounds.min.z,
-    front: bounds.max.z,
-    halfWidth: (bounds.max.x - bounds.min.x) / 2,
-    height: bounds.max.y,
-    beltline: bounds.max.y * 0.66,
-    frontAxle: frontLeft.pos.z,
-    rearAxle: rearLeft.pos.z,
-    wheelRadius: radius,
-  };
 }
 
 /** The packed car's glass points, for the beltline and the windscreen. */
@@ -721,50 +506,12 @@ function buildRig(rig: CarRig, visual: CarVisual, visualId: string, colour: numb
     return;
   }
 
-  const asset = visual.kind === 'retro' ? visual.asset : null;
-  if (asset) {
-    const box = boxOfRetro(asset);
-    const livery = drift ? paintLivery(visualId, colour, box) : null;
-    if (livery) rig.owned.push(livery);
-    const paint = createPaintMaterial(asset, colour, livery, box);
-    rig.paint = paint;
-    const materialsFor = (glass: boolean[]) =>
-      glass.length > 1 ? glass.map((isGlass) => (isGlass ? glassMaterial : paint)) : glass[0] ? glassMaterial : paint;
-    const points: number[] = [];
-    for (const part of asset.body) {
-      const mesh = new Mesh(part.geo, materialsFor(part.glass));
-      rig.chassis.add(mesh);
-      if (drift) {
-        const position = part.geo.attributes.position.array;
-        for (let i = 0; i < position.length; i++) points.push(position[i]);
-      }
-    }
-    if (asset.steering) {
-      rig.steerAxis = steeringAxis(asset.steering.geo.attributes.position.array);
-      rig.steerWheel = new Group();
-      rig.steerWheel.position.copy(asset.steering.pos);
-      rig.steerWheel.add(new Mesh(asset.steering.geo, materialsFor(asset.steering.glass)));
-      rig.chassis.add(rig.steerWheel);
-      rig.eye = eyeFrom(asset.steering.pos, rig.steerAxis, box.height);
-    }
-    if (drift) addAero(rig, visualId, points, box);
-    const { rim, cage } = driftFinishes(visualId);
-    rig.owned.push(rim, cage);
-    const kinds = (groups: PackedMesh['groups']) =>
-      groups.map((g) => (g.kind === 'rim' ? rim : g.kind === 'paint' || g.kind === 'paint2' ? paint : FINISHES[g.kind]));
-    asset.wheels.forEach((wheel, i) => {
-      const made = drift && visual.kind === 'retro' ? driftWheelFor(rig, visualId, visual.wheels[i], kinds) : null;
-      if (made) return mountWheel(rig, i, wheel.pos.clone().setY(wheel.pos.y - DRIFT_TYRE), made.wheel, made.brake, driftCamber(visualId, i));
-      const mesh = new Mesh(wheel.geo, materialsFor(wheel.glass));
-      mountWheel(rig, i, wheel.pos, mesh, null, 0);
-    });
-  } else {
-    const paint = new MeshStandardMaterial({ color: colour });
-    rig.paint = paint;
-    const box = new Mesh(new BoxGeometry(1.7, 0.6, 4.6), paint);
-    box.position.y = 0.6;
-    rig.chassis.add(box);
-  }
+  // No model loaded yet: a box stands in.
+  const paint = new MeshStandardMaterial({ color: colour });
+  rig.paint = paint;
+  const box = new Mesh(new BoxGeometry(1.7, 0.6, 4.6), paint);
+  box.position.y = 0.6;
+  rig.chassis.add(box);
   applyCabinView(rig);
 }
 
@@ -777,7 +524,7 @@ function fitFor(visual: CarVisual, visualId: string, drift: boolean): CarFit {
   if (!fit) {
     // The drift look's wheels are its own, so it's their outline that has to clear the arches.
     const wheels = drift ? visual.wheels.map((w) => ({ ...w, y: w.y - DRIFT_TYRE, radius: w.radius - DRIFT_TYRE, profile: driftProfile(visualId, w) })) : visual.wheels;
-    const stock = visual.kind === 'packed' ? visual.car.wheels.map((w) => w.camber ?? 0) : [0, 0, 0, 0];
+    const stock = visual.car.wheels.map((w) => w.camber ?? 0);
     const wish = drift ? driftWish(visualId) : { ...STOCK_WISH, camber: [(stock[0] + stock[1]) / 2, (stock[2] + stock[3]) / 2] as [number, number] };
     fits.set(key, (fit = fitCar(visual.skin, wheels, wish)));
   }
@@ -890,6 +637,5 @@ export function syncCarRig(rig: CarRig, car: Car, braking: boolean, dt: number):
   });
   rig.dials?.update(car.rpm, speed * 3.6);
   rig.steerWheel?.quaternion.setFromAxisAngle(rig.steerAxis, car.delta * STEERING_RATIO);
-  if (rig.paint?.userData?.u) rig.paint.userData.u.lightsR.value = braking ? 2.2 : 1;
   if (rig.tail) rig.tail.emissiveIntensity = braking ? 2.4 : 0.4;
 }

@@ -21,33 +21,6 @@ export interface CarSound {
 }
 
 export const CAR_SOUNDS: Record<string, CarSound> = {
-  // SR20DET-style turbo four on a big single turbo: equal-length tubular manifold into a 3-inch straight-through
-  // exhaust, a blow-off valve vented to air and a wastegate screamer pipe; a tune that pops and bangs.
-  retro: {
-    engine: {
-      firing: [1, 3, 4, 2],
-      idle: 950,
-      redline: 7500,
-      evo: 118,
-      ivc: 612,
-      overlap: 52,
-      primaries: [0.55, 0.57, 0.56, 0.55],
-      groups: [[1, 2, 3, 4]],
-      secondary: 0,
-      turbo: { perGroup: false, keep: 0.5 },
-      downpipe: 0.8,
-      pipe: 2.1,
-      muffler: { length: 0.45, ratio: 1.7, packing: 0.45 },
-      tail: 0.35,
-      intake: { runner: 0.22, itb: false, level: 0.35 },
-      jitter: [0.12, 0.04],
-      lope: 0.45,
-      tick: 0.55,
-    },
-    turbo: { whistle: [1150, 4600], twin: false, lift: 'vent', screamer: true },
-    dogBox: true,
-    pops: 0.9,
-  },
   // RB26DETT: six throttle bodies behind the plenum, front and rear three cylinders each on their own turbo, into a
   // big single exhaust. Smooth and high-pitched; the turbos soften the exhaust and flutter when the throttle shuts.
   r32: {
@@ -217,4 +190,4 @@ export const CAR_SOUNDS: Record<string, CarSound> = {
   },
 };
 
-export const carSound = (id: string): CarSound => CAR_SOUNDS[id] ?? CAR_SOUNDS.retro;
+export const carSound = (id: string): CarSound => CAR_SOUNDS[id] ?? CAR_SOUNDS.r32;

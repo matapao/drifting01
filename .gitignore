@@ -8,7 +8,6 @@ dist
 # Model files that aren't part of the game. The cars' sources are in sources/, and the packed cars in
 # src/assets/cars, both in the repository.
 *.fbx
-!src/assets/car/retro-car.fbx
 *.obj
 *.blend
 *.rar

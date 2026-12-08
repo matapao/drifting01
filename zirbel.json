@@ -20,13 +20,6 @@
       "license": "MIT"
     },
     {
-      "slot": "Pro-am car",
-      "artist": "Bricchi Games",
-      "work": "Retro Car With Interior (PSX asset), model and textures",
-      "url": "https://bricchi-games.itch.io/retro-car-with-interior",
-      "license": "CC-BY-4.0"
-    },
-    {
       "slot": "R32 model",
       "artist": "Blue3D (Blueberry12)",
       "work": "Nissan Skyline R32 GTR",
@@ -92,7 +85,7 @@
   ],
   "back": [
     "A drifting game: get the car sideways, hold the slide and chain the points.",
-    "Pick from six cars, from an R32 and an E30 to a Volvo 240, in stock trim or drift styling.",
+    "Pick from five cars, from an R32 and an E30 to a Volvo 240, in stock trim or drift styling.",
     "The wider and faster the slide, the more it scores, and the multiplier climbs while you hold it.",
     "Drive from behind, from the bonnet, or from the driver's seat with the wheel turning in your hands.",
     "Play with keys or touch, with the phone held sideways."

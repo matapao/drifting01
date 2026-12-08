@@ -47,7 +47,7 @@ export async function selectCar(id: string): Promise<boolean> {
     if (carStyle() === 'drift') await liveryFont();
     options.car = spec.id;
     store.set('opt', options);
-    // An id this build doesn't offer loads the Pro-am: mark the car that came.
+    // An id this build doesn't offer loads the default car: mark the car that came.
     markCar(spec.id);
     buildCar(paintColour());
     resetSession();

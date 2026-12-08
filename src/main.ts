@@ -1,10 +1,11 @@
 import groundMapUrl from './assets/ground-map.png';
 import { updateAudio } from './audio';
 import { updateCamera } from './camera';
-import { syncCar } from './car-model';
+import { buildCar, CAR_COLOURS, syncCar } from './car-model';
+import { DEFAULT_CAR } from './cars';
 import { byId } from './dom';
 import { updateEffects, updateSmoke } from './effects';
-import { respawn, togglePause, updateLap, updateScoring } from './game';
+import { resetSession, respawn, togglePause, updateLap, updateScoring } from './game';
 import { buildMask, paintGround, solidAt, surfaceAt } from './ground';
 import { buildMinimap, updateHud } from './hud';
 import { followDriven, sim, stepWorld } from './hooks';
@@ -123,8 +124,12 @@ async function boot(): Promise<void> {
   buildMinimap();
 
   loadMsg.textContent = 'Loading the car…';
-  // If the saved car won't load, the built-in one always will.
-  if (!(await selectCar(options.car))) await selectCar('retro');
+  // If the saved car won't load, the default one may. If neither does, the menu says so, and a box with the default
+  // car's physics stands in until a car that loads is picked.
+  if (!(await selectCar(options.car)) && !(await selectCar(DEFAULT_CAR.id))) {
+    buildCar((CAR_COLOURS[options.color] ?? CAR_COLOURS[0])[1]);
+    resetSession();
+  }
   loadMsg.textContent = `Lap ${Math.round(track.length)} m.`;
 
   window.__drift = {

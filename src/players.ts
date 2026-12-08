@@ -2,7 +2,7 @@
 // and drawn as the driven car is. Alone there are none, and the game is as it always was.
 
 import { buildOtherCar, CAR_COLOURS, carParts, type CarParts, type CarRig, dropOtherCar, otherCarRig, syncCarRig } from './car-model';
-import { carById, RETRO_SHAPE } from './cars';
+import { DEFAULT_CAR, DEFAULT_SHAPE } from './cars';
 import { skidStrips, type SkidStrips, tyreEffects } from './effects';
 import { surfaceAt } from './ground';
 import { carSetup, type CarSetup, physicsStep } from './physics';
@@ -31,8 +31,8 @@ export interface Player {
 /** The other players' cars, by player. */
 export const others = new Map<number, Player>();
 
-/** A car nobody has said anything about yet drives as the Pro-am does, until its own is known. */
-const STAND_IN = carSetup(carById('retro'), RETRO_SHAPE);
+/** A car nobody has said anything about yet drives as the default car does, until its own is known. */
+const STAND_IN = carSetup(DEFAULT_CAR, DEFAULT_SHAPE);
 
 /** No driver at the wheel: the handbrake on and the pedals up. */
 export const parked = (into: Controls = { steer: 0, gas: 0, brake: 0, hand: true, analog: false, assist: true }): Controls =>

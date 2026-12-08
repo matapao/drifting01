@@ -1,7 +1,6 @@
 // The drift look for every car: a livery and stickers laid onto the paint, the wheels' colour, pattern and camber,
-// a windscreen banner, a front lip, tow straps and, on a car without a spoiler of its own, a rear wing fitted to the
-// body; the wheels themselves are made in car-wheels.ts and the cage in car-cabin.ts. The stock look is the car as
-// modelled.
+// a windscreen banner, a front lip, tow straps and, where its look has one, a rear wing fitted to the body; the
+// wheels themselves are made in car-wheels.ts and the cage in car-cabin.ts. The stock look is the car as modelled.
 //
 // The packed models have no texture coordinates, so the livery is projected by position instead: one picture
 // for each side of the car and one seen from above, blended by which way the surface faces.
@@ -71,30 +70,6 @@ const STICKERS = ['SIDEWAYS', 'CLUTCH KICK', 'FULL LOCK', 'TANDEM', 'TYRE SMOKE'
 
 /** Drift builds of each car, styled after what they wear at events. No real brands or sponsors. */
 const LOOKS: Record<string, DriftLook> = {
-  // Pro-am: loud graphics, black wheels, big wing.
-  retro: {
-    rim: [0x151618, 0.3, 0.4],
-    wheel: 'spoke6',
-    cage: 0xd8ff3a,
-    banner: 'DRIFTING',
-    number: '07',
-    wing: { posts: 0.24, chord: 0.3, span: 0.9, plates: true },
-    camber: [-6.5, -1.5],
-    livery(p) {
-      const accent = p.pickAccent(['#c6ff2e', '#ff2f92', '#2fd8ff']);
-      p.sides((s) => {
-        // Black lower body with a rising edge, and two slashes from behind the front wheel up to the tail.
-        s.poly('#141518', [[p.box.front + 0.2, 0], [p.box.front + 0.2, 0.3], [p.box.frontAxle, 0.33], [p.box.rear - 0.2, 0.62], [p.box.rear - 0.2, 0]]);
-        s.poly(accent, [[p.box.frontAxle - 0.3, 0.33], [p.box.frontAxle - 0.56, 0.48], [p.box.rear + 0.18, 0.89], [p.box.rear + 0.26, 0.72]]);
-        s.poly(p.contrast(), [[p.box.frontAxle - 0.36, 0.35], [p.box.frontAxle - 0.54, 0.455], [p.box.rear + 0.2, 0.86], [p.box.rear + 0.25, 0.75]]);
-        s.poly(accent, [[p.box.frontAxle - 0.75, 0.52], [p.box.frontAxle - 0.85, 0.565], [p.box.rear + 0.9, 0.87], [p.box.rear + 0.95, 0.81]]);
-        s.roundel(this.number, p.door(), p.box.beltline - 0.25, 0.17, p.contrast(), p.ink());
-        s.block('SIDEWAYS', p.box.frontAxle + 0.05, 0.62, 0.42, 0.09, p.contrast(), p.ink());
-        s.block('No.07', p.box.rearAxle - 0.12, p.box.beltline - 0.12, 0.3, 0.08, accent, '#111');
-      });
-      p.top((t) => t.stripe(-0.34, -0.12, accent));
-    },
-  },
   // Twin stripes over the top, a band down the sides, bronze wheels, and the GT-R's own spoiler on the boot lid.
   r32: {
     rim: [0x9a6a35, 0.3, 0.36],
@@ -222,7 +197,7 @@ const LOOKS: Record<string, DriftLook> = {
   },
 };
 
-export const driftLookOf = (id: string): DriftLook => LOOKS[id] ?? LOOKS.retro;
+export const driftLookOf = (id: string): DriftLook => LOOKS[id] ?? LOOKS.r32;
 
 interface SidePainter {
   poly(colour: string, points: [z: number, y: number][]): void;
@@ -403,7 +378,7 @@ export function paintLivery(id: string, colour: number, box: CarBox): Livery {
 }
 
 /** GLSL for the paint: the livery over the paint colour, and dark trim on the inside of the shell. */
-export const LIVERY_PARS = /* glsl */ `
+const LIVERY_PARS = /* glsl */ `
 uniform sampler2D liverySideA;
 uniform sampler2D liverySideB;
 uniform sampler2D liveryTop;
@@ -428,13 +403,13 @@ vec4 liveryAt() {
 }
 `;
 
-export const LIVERY_VERTEX = /* glsl */ `
+const LIVERY_VERTEX = /* glsl */ `
   vCarPos = position;
   vCarNormal = normal;
 `;
 
 /** Uniforms for `LIVERY_PARS`; with no livery the paint stays plain. */
-export function liveryUniforms(livery: Livery | null, box: CarBox) {
+function liveryUniforms(livery: Livery | null, box: CarBox) {
   return {
     liverySideA: { value: livery?.sideA ?? null },
     liverySideB: { value: livery?.sideB ?? null },
@@ -445,7 +420,7 @@ export function liveryUniforms(livery: Livery | null, box: CarBox) {
 }
 
 /** Inside of the shell: the back of the paint shows as dark headlining and door cards. */
-export const CABIN_SIDE = /* glsl */ `
+const CABIN_SIDE = /* glsl */ `
   if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.045, 0.046, 0.05);
 `;
 

@@ -34,21 +34,18 @@ hidden from it (under the trees, at the foot of the barriers), and the car carri
 
 ## Cars
 
-Every car is openly licensed, and everything it's made from is in this repository:
-
-- The Pro-am's model and textures are in `src/assets/car`, with their licence in `LICENSE.txt` there.
-- The others are CC BY 4.0 models from Sketchfab, none with its NoAI flag. Their sources are in `sources/`.
-  `tools/pack-cars.mjs` packs them into `src/assets/cars/*.car`, at nearly their full detail and in the game's
-  own finishes, with their badges and lettering taken off and their wheels stood straight. Their textures aren't
-  used: most are photos of real lamps, plates and lettering. Beside each packed car is a `.txt` with its source,
-  author, licence and the changes made.
+Every car is openly licensed, and everything it's made from is in this repository. Each is a CC BY 4.0 model from
+Sketchfab, none with its NoAI flag, and their sources are in `sources/`. `tools/pack-cars.mjs` packs them into
+`src/assets/cars/*.car`, at nearly their full detail and in the game's own finishes, with their badges and lettering
+taken off and their wheels stood straight. Their textures aren't used: most are photos of real lamps, plates and
+lettering. Beside each packed car is a `.txt` with its source, author, licence and the changes made.
 
 Made in this game's code, and MIT like it:
 
 - Each car's lamp faces, drawn cell by cell as the real car's lamps are laid out (`src/car-lamps.ts`).
 - A cabin for each car modelled without one, with live dials (`src/car-cabin.ts`, `src/car-gauges.ts`).
-- The drift look: wheels, brakes, roll cage, bucket seats, harnesses, livery, and a wing on a car without a spoiler
-  of its own (`src/car-wheels.ts`, `src/car-cabin.ts`, `src/car-style.ts`).
+- The drift look: wheels, brakes, roll cage, bucket seats, harnesses and livery, and never a wing over a car's own
+  spoiler (`src/car-wheels.ts`, `src/car-cabin.ts`, `src/car-style.ts`).
 - How far each car may sit lower, lean and steer before a tyre would touch its bodywork, measured from its
   model (`src/car-fit.ts`).
 
@@ -56,7 +53,6 @@ Made in this game's code, and MIT like it:
 
 The code is MIT (see `LICENSE`). Everything else is open too:
 
-- Pro-am car: “Retro Car With Interior (PSX asset)” by [Bricchi Games](https://bricchi-games.itch.io/retro-car-with-interior), CC BY 4.0.
 - R32: “Nissan Skyline R32 GTR” by [Blue3D](https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396), CC BY 4.0.
 - FD: “Mazda RX-7” by [Jiaxing](https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43), CC BY 4.0.
 - E30: “[FREE] BMW M3 E30” by [Martin Trafas](https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422), CC BY 4.0.
