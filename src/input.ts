@@ -18,7 +18,10 @@ export function bindKeyboard(): void {
     if (event.repeat) return;
     if (key === 'c') cycleCamera();
     if (key === 'r') respawn();
-    if (key === 'p' || key === 'escape') togglePause();
+    // Before the first drive P presses the menu's Drive button, for a gamepad or a phone that has no pointer to press it
+    // with; it does nothing while the car loads.
+    if (key === 'p' && app.mode === 'menu' && !app.started) byId<HTMLButtonElement>('btnStart').click();
+    else if (key === 'p' || key === 'escape') togglePause();
     if (key === 'm') {
       options.sound = !options.sound;
       byId<HTMLInputElement>('optSound').checked = options.sound;
