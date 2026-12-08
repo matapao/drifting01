@@ -28,7 +28,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { groundAt, isRoadside } from './ground';
 import { shadeSpot } from './ground-shade';
 import { clamp, lerp, seededRandom, TAU } from './math';
-import { scene, view } from './stage';
+import { detail as quality, scene, THIN_FROM, TIERS, view } from './stage';
 import { TREES } from './surroundings-data';
 import { MAP_D, MAP_W, ORIGIN_X, ORIGIN_Z } from './track-data';
 import { surroundHeightAt, type Valley } from './valley';
@@ -36,7 +36,9 @@ import { surroundHeightAt, type Valley } from './valley';
 /**
  * Trees nearer the camera than NEAR metres are drawn in detail, and go back to plain once they're NEAR_LEAVE off, so a
  * tree on the line doesn't flick between the two as the camera sways. In a pane of a split screen, nearer by its size:
- * a quarter of the screen shows a tree at half the size the whole screen does.
+ * a quarter of the screen shows a tree at half the size the whole screen does. A lower tier (stage.ts) draws them in
+ * detail nearer still, none past its reach and only some of those further off than THIN_FROM, and sorts them again
+ * less often.
  */
 const NEAR = 45;
 const NEAR_LEAVE = 50;
@@ -288,6 +290,8 @@ interface Stand {
   variant: Uint8Array;
   /** Whether each tree is drawn in detail now. */
   isNear: Uint8Array;
+  /** Each tree's place in the thinning, 0 to 1: a tier drawing a share of the trees far off draws those under it. */
+  rank: Float32Array;
   /** The plain meshes then the detailed ones, a layout each. */
   meshes: InstancedMesh[];
 }
@@ -331,7 +335,8 @@ export function addTrees(valley: Valley): void {
       return mesh;
     };
     const meshes = [...FAR_SHAPES[kind], ...NEAR_SHAPES[kind]].map(instanced);
-    stands.push({ trees, matrices, colours, bounds, variant, isNear: new Uint8Array(trees.length), meshes });
+    const rank = Float32Array.from(trees, ({ seed }) => (seed * 13.37) % 1);
+    stands.push({ trees, matrices, colours, bounds, variant, isNear: new Uint8Array(trees.length), rank, meshes });
   }
 
   // Under the cloud a tree throws no shadow, but the ground under it sees less of the sky: a pool the size of its
@@ -343,7 +348,7 @@ export function addTrees(valley: Valley): void {
   }
 }
 
-const viewedFrom = { x: Infinity, z: Infinity, look: new Vector3(), fov: 0, aspect: 0 };
+const viewedFrom = { x: Infinity, z: Infinity, look: new Vector3(), fov: 0, aspect: 0, tier: -1 };
 const wide = new PerspectiveCamera();
 const frustum = new Frustum();
 const viewMatrix = new Matrix4();
@@ -360,9 +365,10 @@ export function cullScenery(camera: PerspectiveCamera): void {
   const { x, z } = camera.position;
   // Against the view the wide one was last made for, so a slow zoom adds up to a change.
   const reshaped = Math.abs(camera.fov - viewedFrom.fov) > RESORT_ZOOM || Math.abs(camera.aspect - viewedFrom.aspect) > 0.01;
-  const moved = Math.hypot(x - viewedFrom.x, z - viewedFrom.z) > RESORT_MOVE;
+  const tier = TIERS[quality.tier];
+  const moved = Math.hypot(x - viewedFrom.x, z - viewedFrom.z) > RESORT_MOVE * tier.resort || quality.tier !== viewedFrom.tier;
   if (!reshaped && !moved && look.dot(viewedFrom.look) > Math.cos(RESORT_TURN)) return;
-  Object.assign(viewedFrom, { x, z });
+  Object.assign(viewedFrom, { x, z, tier: quality.tier });
   viewedFrom.look.copy(look);
   if (reshaped) {
     Object.assign(viewedFrom, { fov: camera.fov, aspect: camera.aspect });
@@ -370,17 +376,19 @@ export function cullScenery(camera: PerspectiveCamera): void {
     wide.updateProjectionMatrix();
   }
   frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(wide.projectionMatrix, camera.matrixWorldInverse));
-  const detail = view.pane ? Math.max(0.5, Math.sqrt(view.share)) : 1;
+  const near = (view.pane ? Math.max(0.5, Math.sqrt(view.share)) : 1) * tier.near;
+  const reach = tier.reach ** 2;
+  const thinFrom = THIN_FROM ** 2;
   for (const stand of stands) {
-    const { bounds, matrices, colours, meshes, isNear, variant } = stand;
+    const { bounds, matrices, colours, meshes, isNear, variant, rank } = stand;
     const filled = meshes.map(() => 0);
     const layouts = meshes.length / 2;
     for (let i = 0; i < stand.trees.length; i++) {
       bound.center.fromArray(bounds, i * 4);
       bound.radius = bounds[i * 4 + 3];
       const away = (bound.center.x - x) ** 2 + (bound.center.z - z) ** 2;
-      isNear[i] = away < ((isNear[i] ? NEAR_LEAVE : NEAR) * detail) ** 2 ? 1 : 0;
-      if (!frustum.intersectsSphere(bound)) continue;
+      isNear[i] = away < ((isNear[i] ? NEAR_LEAVE : NEAR) * near) ** 2 ? 1 : 0;
+      if (away > reach || (away > thinFrom && rank[i] >= tier.thin) || !frustum.intersectsSphere(bound)) continue;
       const which = variant[i] + (isNear[i] ? layouts : 0);
       const n = filled[which]++;
       (meshes[which].instanceMatrix.array as Float32Array).set(matrices.subarray(i * 16, i * 16 + 16), n * 16);

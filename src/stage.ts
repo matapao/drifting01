@@ -23,9 +23,31 @@ import { clamp } from './math';
 export const viewCanvas = byId<HTMLCanvasElement>('view');
 export const isTouchDevice = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
+/**
+ * Where the game starts, before it has timed a single frame: integrated graphics of the kind laptops had from about
+ * 2015 (Intel HD, UHD and Iris, before Iris Xe) one step down, a software renderer two and without antialiasing,
+ * which it would do pixel by pixel four times over; everything else at the top. The graphics' name comes from a
+ * context of its own, let go at once, and is only matched here, never kept, shown or sent: from the first frames on
+ * `adaptQuality` goes by the time between frames alone, down or back up.
+ */
+const startTier = (() => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return 0;
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (/SwiftShader|llvmpipe|Software/i.test(name)) return 2;
+    return /Intel(?!.*(Iris\(R\) Xe|Iris Xe|Arc))/i.test(name) ? 1 : 0;
+  } catch {
+    return 0;
+  }
+})();
+const modestGpu = startTier > 0;
+
 function createRenderer(): WebGLRenderer {
   try {
-    return new WebGLRenderer({ canvas: viewCanvas, antialias: true, powerPreference: 'high-performance' });
+    return new WebGLRenderer({ canvas: viewCanvas, antialias: startTier < 2, powerPreference: 'high-performance' });
   } catch (err) {
     byId('loadMsg').textContent = 'This browser could not start WebGL, which the game needs.';
     throw err;
@@ -35,16 +57,29 @@ function createRenderer(): WebGLRenderer {
 export const renderer = createRenderer();
 
 /**
- * Integrated graphics of the kind laptops had from about 2015 (Intel HD, UHD and Iris, before Iris Xe), and software
- * renderers. They start at one pixel per CSS pixel, and `adaptResolution` takes them up from there while the menu is
- * up if frames come fast enough; everything else starts at the top and comes down if they don't.
+ * How much of the scene is drawn, from all of it (0) down to what an old phone, a TV's browser or a software renderer
+ * keeps up with (3). `adaptQuality` steps between them by the time between frames, in each pane on its own:
+ *   near   how far off trees are drawn in detail, as a share of the full distance (trees.ts)
+ *   reach  how far off a tree is drawn at all, in metres
+ *   thin   the share of the trees past THIN_FROM metres that are drawn: the forest further off gets sparser
+ *   resort how much further than at the top the camera moves before the trees in view are sorted again
+ *   smoke  the share of the tyre smoke that is made (effects.ts)
  */
-const modestGpu = (() => {
-  const gl = renderer.getContext();
-  const debug = gl.getExtension('WEBGL_debug_renderer_info');
-  const name = String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  return /Intel(?!.*(Iris\(R\) Xe|Iris Xe|Arc))|SwiftShader|llvmpipe|Software/i.test(name);
-})();
+export const TIERS = [
+  { near: 1, reach: Infinity, thin: 1, resort: 1, smoke: 1 },
+  { near: 0.6, reach: 900, thin: 1, resort: 1.5, smoke: 1 },
+  { near: 0.3, reach: 600, thin: 0.5, resort: 2, smoke: 0.5 },
+  { near: 0, reach: 350, thin: 0.3, resort: 3, smoke: 0.25 },
+] as const;
+export const THIN_FROM = 150;
+/** The tier drawn now. */
+export const detail = { tier: startTier };
+/** From tier 2 the HUD's panels are plain too, as in a pane: blurring the view behind them is a pass of its own. */
+function setTier(tier: number): void {
+  detail.tier = tier;
+  document.body.classList.toggle('lean', tier >= 2);
+}
+setTier(startTier);
 
 /**
  * Anisotropic filtering keeps the ground sharp towards the horizon; past 8 samples it costs more than it shows, and an
@@ -68,7 +103,7 @@ measureView();
 /**
  * The sharpest the game renders: at most 1.75 pixels to a CSS pixel (1.5 on touch), and in a pane, fewer by the pane's
  * share of the screen, though not under one a CSS pixel where the screen has that many. Every pane draws the whole
- * scene again, and a pane is seen from as far off as the whole screen. `adaptResolution` comes down from here when
+ * scene again, and a pane is seen from as far off as the whole screen. `adaptQuality` comes down from here when
  * frames run slow.
  */
 function sharpest(): number {
@@ -229,35 +264,81 @@ export function renderFrame(): void {
   renderer.render(scene, camera);
 }
 
-/** The last second of frames, gathered by `adaptResolution`. */
+/** The last second of frames, gathered by `adaptQuality`. */
 const quality = {
   frames: 0,
   time: 0,
   cpu: 0,
+  /** Seconds judged so far. */
+  seconds: 0,
   /** Seconds in a row that were slow, and that were comfortably fast. */
   slow: 0,
   fast: 0,
   /** Seconds to wait before judging again: at the start, while everything loads, and after a change. */
   settle: 2,
-  /** The time between frames before the last step down, to see whether it helped. */
+  /** The time between frames before the last step down, and what it took, to see whether it helped. */
   loweredFrom: 0,
-  /** A step down didn't bring frames sooner: something else holds them back, so it isn't tried again for now. */
-  futile: false,
+  lowered: '' as '' | 'pixels' | 'detail',
+  /** A step down of pixels, or of detail, didn't bring frames sooner: that isn't what holds them back, so it isn't
+   *  tried again until frames are fast. With neither left, something else holds them back (a browser held to 30 fps
+   *  on battery, say), and nothing is lowered. */
+  held: { pixels: false, detail: false },
+  /** Fast seconds in a row before a step up, and when the last step up was: a step up that frames can't keep up with
+   *  makes the next one wait twice as long, so the game settles rather than going up and down for ever. */
+  patience: 3,
+  raisedAt: -Infinity,
 };
 
-/** With ?fps in the address, a corner readout of frames a second, the render scale and the main thread's work. */
+/** With ?fps in the address, a corner readout of frames a second, the render scale, the tier and the main thread's work. */
 const fpsReadout = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(document.createElement('div')) : null;
 if (fpsReadout) fpsReadout.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#0008;padding:2px 6px;pointer-events:none';
 
+/** One pixel per CSS pixel, or the screen's own where it has fewer: the sharpness kept while detail can still go. */
+const comfortable = () => Math.min(1, maxPixelRatio);
+const scaled = (ratio: number) => Math.round(ratio * 20) / 20;
+
 /**
- * Keeps frames coming on time on slower or busy machines. It goes by what the player sees, the time between frames,
- * which counts everything: the GPU, the browser putting the page on screen, and whatever else the machine is doing.
- * Once a second: after two slow seconds (under 50 fps) it renders at a lower resolution, never below half the screen's
- * pixels, and after three comfortably fast ones it goes back up. If a step down doesn't bring frames sooner, something
- * else holds them back (a browser held to 30 fps on battery, say), and it stops lowering until frames are fast again.
- * `elapsed` is real time since the last frame, in seconds; `cpuMs` the main thread's work on it, for the readout.
+ * One step down: fewer pixels while there are more than one a CSS pixel, then less detail, then fewer pixels again,
+ * to half the screen's at the least. When the main thread's own work is most of a frame, fewer pixels won't help
+ * much, and detail goes first; and what didn't help last time (held) isn't tried. What it took, or '' when there is
+ * nothing left to take.
  */
-export function adaptResolution(elapsed: number, cpuMs: number): void {
+function stepDown(interval: number, cpu: number): '' | 'pixels' | 'detail' {
+  const ratio = renderer.getPixelRatio();
+  const keep = comfortable();
+  const busy = cpu > interval * 0.5;
+  const canDetail = detail.tier < TIERS.length - 1 && !quality.held.detail;
+  const next = Math.max(ratio > keep + 0.01 && canDetail ? keep : 0.5, scaled(ratio * (interval > 40 ? 0.7 : 0.85)));
+  const canPixels = ratio - next >= 0.04 && !quality.held.pixels;
+  if (canDetail && (busy || !canPixels || ratio <= keep + 0.01)) {
+    setTier(detail.tier + 1);
+    return 'detail';
+  }
+  if (!canPixels) return '';
+  renderer.setPixelRatio(next);
+  return 'pixels';
+}
+
+/** One step up, the way down taken back: pixels up to one a CSS pixel, then detail, then the sharpest. */
+function stepUp(): boolean {
+  const ratio = renderer.getPixelRatio();
+  const keep = comfortable();
+  if (ratio < keep - 0.01) renderer.setPixelRatio(Math.min(keep, scaled(ratio * 1.1)));
+  else if (detail.tier > 0) setTier(detail.tier - 1);
+  else if (ratio < maxPixelRatio - 0.01) renderer.setPixelRatio(Math.min(maxPixelRatio, scaled(ratio * 1.1)));
+  else return false;
+  return true;
+}
+
+/**
+ * Keeps frames coming on time on whatever runs the game, from an old phone or a TV's browser to a desktop drawing four
+ * panes. It goes by what the player sees, the time between frames, which counts everything: the GPU, the browser
+ * putting the page on screen, and whatever else the machine is doing. Once a second: after two slow seconds (under 50
+ * fps) it takes a step down (stepDown), and after `patience` comfortably fast ones a step back up. A step down that
+ * doesn't bring frames sooner isn't taken again until frames are fast (held). `elapsed` is real time since the last
+ * frame, in seconds; `cpuMs` the main thread's work on it.
+ */
+export function adaptQuality(elapsed: number, cpuMs: number): void {
   if (elapsed <= 0 || elapsed > 1) return;
   quality.frames++;
   quality.time += elapsed;
@@ -265,29 +346,39 @@ export function adaptResolution(elapsed: number, cpuMs: number): void {
   if (quality.time < 1) return;
   const interval = (quality.time / quality.frames) * 1000;
   const cpu = quality.cpu / quality.frames;
-  const ratio = renderer.getPixelRatio();
   Object.assign(quality, { frames: 0, time: 0, cpu: 0 });
-  if (fpsReadout) fpsReadout.textContent = `${Math.round(1000 / interval)} fps · ${ratio.toFixed(2)}× · cpu ${cpu.toFixed(1)} ms${quality.futile ? ' · held' : ''}`;
+  quality.seconds++;
+  const { held } = quality;
+  if (fpsReadout)
+    fpsReadout.textContent = `${Math.round(1000 / interval)} fps · ${renderer.getPixelRatio().toFixed(2)}× · tier ${detail.tier} · cpu ${cpu.toFixed(1)} ms${held.pixels && held.detail ? ' · held' : ''}`;
   if (quality.settle > 0) {
     quality.settle--;
     return;
   }
-  if (quality.loweredFrom) {
-    if (interval > quality.loweredFrom * 0.9) quality.futile = true;
-    quality.loweredFrom = 0;
+  if (quality.lowered) {
+    if (interval > quality.loweredFrom * 0.9) held[quality.lowered] = true;
+    quality.lowered = '';
   }
   quality.slow = interval > 20 ? quality.slow + 1 : 0;
   quality.fast = interval < 17.5 ? quality.fast + 1 : 0;
-  if (quality.fast) quality.futile = false;
-  let next = ratio;
-  if (quality.slow >= 2 && !quality.futile) next = ratio * (interval > 40 ? 0.7 : 0.85);
-  else if (quality.fast >= 3) next = ratio * 1.1;
-  next = Math.min(maxPixelRatio, Math.max(0.5, Math.round(next * 20) / 20));
-  if (Math.abs(next - ratio) < 0.04) return;
-  renderer.setPixelRatio(next);
-  if (next < ratio) quality.loweredFrom = interval;
+  if (quality.fast) held.pixels = held.detail = false;
+  let stepped = false;
+  if (quality.slow >= 2) {
+    quality.lowered = stepDown(interval, cpu);
+    quality.loweredFrom = interval;
+    stepped = quality.lowered !== '';
+    // Down again soon after a step up: frames couldn't keep up with it, and the next one waits twice as long.
+    if (stepped && quality.seconds - quality.raisedAt < 8) {
+      quality.patience = Math.min(quality.patience * 2, 48);
+      quality.raisedAt = -Infinity;
+    }
+  } else if (quality.fast >= quality.patience) {
+    stepped = stepUp();
+    if (stepped) quality.raisedAt = quality.seconds;
+  }
+  if (!stepped) return;
   quality.slow = quality.fast = 0;
-  // Give the new size a moment before judging it.
+  // Give the change a moment before judging it.
   quality.settle = 1;
 }
 

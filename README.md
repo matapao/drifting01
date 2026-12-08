@@ -16,11 +16,17 @@ npm run build     # type-checks, then builds dist/
 npm run bundle    # dist/ as a zirbel bundle, drifting01-<version>.tgz
 ```
 
-Add `?fps` to the address (`http://localhost:5180/?fps`) for a readout of frames a second, the render scale and the
-main thread's work on a frame. The game starts integrated graphics of about 2015 (Intel HD, UHD and Iris) at one pixel
-per screen pixel. It goes by the time between frames: after two slow seconds it lowers the render scale, after three
-fast ones it raises it again. "Held" in the readout means a step down didn't bring frames sooner (a browser held to
-30 fps, or a busy machine), so it stopped lowering.
+Add `?fps` to the address (`http://localhost:5180/?fps`) for a readout of frames a second, the render scale, the tier
+and the main thread's work on a frame. The game keeps frames on time on whatever runs it, from an old phone or a TV's
+browser to a desktop drawing four panes, by the time between frames alone (`adaptQuality` in `src/stage.ts`): after
+two slow seconds it takes a step down, after a few fast ones a step back up. Down, it renders fewer pixels until there
+is one a CSS pixel, then draws less in four tiers (trees in detail nearer the camera, the forest further off sparser
+and not drawn past a reach, less tyre smoke, the HUD's panels without blur), then fewer pixels again, to half. When
+the main thread's own work is most of a frame, detail goes before pixels. A step up that frames can't keep up with
+makes the next one wait twice as long, so it settles. "Held" in the readout means neither kind of step down brought
+frames sooner (a browser held to 30 fps, or a busy machine), so it stopped lowering. Only where it starts goes by the
+graphics' name: integrated graphics of about 2015 (Intel HD, UHD and Iris) one tier down at one pixel per CSS pixel, a
+software renderer two; the name is never kept, shown or sent.
 
 In a pane of a split screen, a frame with half the screen or less, every pane draws the whole scene again. Each
 starts at fewer pixels by its share of the screen (a quarter pane at one pixel per CSS pixel even on a sharper screen),

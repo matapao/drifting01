@@ -13,7 +13,7 @@ import { bindKeyboard, bindTouch, readControls } from './input';
 import { initMenu, selectCar } from './menu';
 import { physicsStep, PHYSICS_STEP } from './physics';
 import { showOthers } from './players';
-import { adaptResolution, camera, farScene, renderer, renderFrame, scene } from './stage';
+import { adaptQuality, camera, detail, farScene, renderer, renderFrame, scene } from './stage';
 import { app, car, controls, game, options } from './state';
 import { track } from './track';
 import { heightAt } from './terrain';
@@ -42,6 +42,8 @@ declare global {
         render: typeof renderFrame;
         cullScenery: typeof cullScenery;
         selectCar: typeof selectCar;
+        /** The quality tier drawn now (stage.ts). */
+        detail: typeof detail;
       };
     };
   }
@@ -108,7 +110,7 @@ function frame(now: number): void {
 
   cullScenery(camera);
   renderFrame();
-  adaptResolution(elapsed, performance.now() - workStart);
+  adaptQuality(elapsed, performance.now() - workStart);
   requestAnimationFrame(frame);
 }
 
@@ -141,7 +143,7 @@ async function boot(): Promise<void> {
     respawn,
     surfaceAt,
     solidAt,
-    view: { renderer, scene, camera, farScene, render: renderFrame, cullScenery, selectCar },
+    view: { renderer, scene, camera, farScene, render: renderFrame, cullScenery, selectCar, detail },
   };
   sim.ready = true;
   requestAnimationFrame(frame);

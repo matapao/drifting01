@@ -9,7 +9,7 @@ import {
 import { updateAudio } from './audio';
 import { clamp, rand } from './math';
 import { CAR, type CarSetup } from './physics';
-import { renderer, scene } from './stage';
+import { detail, renderer, scene, TIERS } from './stage';
 import { car, type Car, controls } from './state';
 import { heightAt } from './terrain';
 
@@ -209,7 +209,7 @@ export function tyreEffects(car: Car, setup: CarSetup, gas: number, hand: boolea
     if (w >= 2) {
       const dirt = !paved;
       const strength = dirt ? clamp(speed / 12, 0, 1) * 0.8 : slide;
-      const rate = (dirt ? strength * 30 : Math.max(0, slide - 0.3) * 70) * dt;
+      const rate = (dirt ? strength * 30 : Math.max(0, slide - 0.3) * 70) * dt * TIERS[detail.tier].smoke;
       let puffs = Math.floor(rate + Math.random() * (rate % 1 || rate));
       while (puffs-- > 0) smoke.emit(x, z, car.vx, car.vz, strength, dirt);
     }
