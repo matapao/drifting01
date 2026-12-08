@@ -5,8 +5,8 @@
 // CC BY, which lets the packed cars ship with the source, credited, and doesn't allow locking them up.
 //
 //   node tools/pack-cars.mjs            pack every car
-//   node tools/pack-cars.mjs s13        pack one
-//   node tools/pack-cars.mjs --list s13 list a car's objects and materials, to write its entry by
+//   node tools/pack-cars.mjs r32        pack one
+//   node tools/pack-cars.mjs --list r32 list a car's objects and materials, to write its entry by
 //
 // The source models stay in sources/, as Sketchfab hands them out, and are never served: only the .car files ship.
 
@@ -68,7 +68,7 @@ const CARS = [
     id: 'r32',
     file: 'sources/r32/scene.gltf',
     // Small, so sized by the 2.615 m wheelbase. No cabin, right-hand drive. The black block filling the empty cabin
-    // goes, as on the 350Z by the same modeller.
+    // goes.
     wheelbase: 2.615,
     wheel: /\/Circle0(14|17|20|23)_\d+\//,
     rightHand: true,
@@ -120,81 +120,6 @@ const CARS = [
     ],
   },
   {
-    id: 's13',
-    file: 'sources/s13/scene.gltf',
-    // In metres, nose to +z. Its cabin isn't modelled; right-hand drive, as in Japan. The badge and the name on the
-    // tail stay off. Two-tone, the lower body in its own grey.
-    wheel: /\/(FL|FR|RL|RR)_\d+\//,
-    rightHand: true,
-    drop: /\/(LogoBack_8\/|Misc_0\/Object_8$)/,
-    kinds: [
-      [/^CarPaint2$/, 'paint2'],
-      [/^CarPaint$/, 'paint'],
-      [/^Rims(\.001)?$/, 'rim'],
-      [/^(RimsDark|Lugs)/, 'trim'],
-      [/^(DOut|Dblack|DBlackIn)$/, 'disc'],
-      [/^Taillight$/, 'tail'],
-      [/^FrontIndi2$/, 'signal'],
-      [/^(HeadAlpha|TailAlpha)/, 'lamp'],
-      [/^(HeadInsi|HeadIns2)$/, 'light'],
-      [/^Mirror$/, 'chrome'],
-      [/^material$/, 'metal'],
-      [/^Plateb?$/, 'plate'],
-    ],
-  },
-  {
-    id: 'laurel',
-    file: 'sources/laurel/scene.gltf',
-    // Sized by its 2.67 m wheelbase; each axle's wheels are one mesh. Its own cabin in wine red velour, right-hand
-    // drive, with the steering wheel on its own. Two-tone, the lower body brown. The engine under the bonnet stays out.
-    wheelbase: 2.67,
-    wheel: /\/wheels(001)?\//,
-    steer: /\/Circle\//,
-    cabinMaterials: /^(interior|velur)$/,
-    rightHand: true,
-    drop: /\/(Cube00[4-79]|GP_Layer)\//,
-    skip: (material) => material === 'chrome_green',
-    finish: (material, c, name) =>
-      material === 'light' && /stop_lights/.test(name) ? 'tail' : material === 'chrome' && /\/wheels/.test(name) ? 'rim' : null,
-    kinds: [
-      [/^material_2$/, 'paint2'],
-      [/^material$/, 'paint'],
-      [/^(interior|velur)$/, 'velour'],
-      [/^chrome_red$/, 'red'],
-      [/^Material\.002$/, 'lamp'],
-      // The rear plate and the panel it's mounted on lie in one plane, so they share a finish rather than flicker.
-      [/^Material(\.001)?$/, 'plate'],
-      [/^Material\.008$/, 'metal'],
-      [/^light$/, 'light'],
-    ],
-  },
-  {
-    id: '350z',
-    file: 'sources/350z/scene.gltf',
-    // Sized by its 2.65 m wheelbase. No cabin, and left-hand drive. The black box filling the empty cabin goes.
-    // Its wheels are modelled a size too big for the car, so they're brought down to 18-inch tyres.
-    wheelbase: 2.65,
-    tyreRadius: 0.335,
-    wheel: /\/Cube00[1-4]_2[1-4]\//,
-    drop: /\/(dummy_13|wing_20)\//,
-    // The maker's emblems on the nose and the tail, and the name beside the tail one.
-    remove: [
-      [[-0.1, 0.56, 1.74], [0.1, 0.7, 1.88]],
-      [[-0.1, 0.84, -2.4], [0.1, 0.98, -2.26]],
-      [[0.1, 0.82, -2.4], [0.5, 0.94, -2.26]],
-    ],
-    kinds: [
-      [/^black_paint$/, 'paint'],
-      [/^white_blinkers$/, 'light'],
-      [/^(red_blinker|rear_lights)$/, 'tail'],
-      [/^lights_front$/, 'light'],
-      [/^orange_lights$/, 'signal'],
-      [/^brakes$/, 'disc'],
-      [/^mirror$/, 'chrome'],
-      [/^lights$/, 'lamp'],
-    ],
-  },
-  {
     id: 'fd',
     file: 'sources/fd/scene.gltf',
     // Modelled nose to -z, so turned round, and sized by its 2.425 m wheelbase. Right-hand drive.
@@ -243,56 +168,6 @@ const CARS = [
       [/^tail_lights$/, 'tail'],
       [/^(yellow|number_plate)$/, 'plate'],
       [/^metal$/, 'chrome'],
-    ],
-  },
-  {
-    id: 'mx5',
-    file: 'sources/mx5/scene.gltf',
-    // Sized by the 2.265 m wheelbase. Its materials are only numbered, so they're named here by what they're on.
-    // A full cabin with its own steering wheel, left-hand drive as in America; the engine under the bonnet, and
-    // the European tail panel modelled over the Japanese one, stay out.
-    wheelbase: 2.265,
-    wheel: /\/(tire|rim|spokes)(00\d)?\//,
-    steer: /\/steeringwheel\//,
-    cabinMaterials: /^Material_(8[0-7]|6[69]|68|1(3\d|4\d|5\d|6[0-5]|69|7[0-3]|99)|233)$/,
-    drop: /\/(eng_block|enginebed|octp|skrplug\w*|intrcooler_cap\d*|intrcolr_fan|flaps|Cylinder00[12]|Cylinder017|pipe1|eng|gears\d*|timing_belt\d*|gearmch\d*|Box00[2-6]|screws?|blkprt|Line001|headlightwist|capheadlighttwist|brace\d*|sprklpug_cable\d+|cblwire|oilcap|coolndbox|europeanrearpanel|trunkinside)\//,
-    finish: (material, c, name) =>
-      material !== 'glass' ? null : /\/rearlight\//.test(name) ? 'tail' : /\/fcheeck\//.test(name) ? 'signal' : /\/flight\//.test(name) ? 'lamp' : null,
-    kinds: [
-      [/^Material_7[01]$/, 'paint'],
-      [/^Material_113$/, 'tyre'],
-      [/^Material_230$/, 'rim'],
-      [/^Material_(76|168)$/, 'chrome'],
-      [/^Material_(77|118|122|123|121)$/, 'trim'],
-      [/^Material_23[12]$/, 'light'],
-      [/^Material_(62|63|90)$/, 'signal'],
-      [/^Material_(42|47|228)$/, 'tail'],
-      [/^Material_107$/, 'plate'],
-    ],
-  },
-  {
-    id: '240z',
-    file: 'sources/240z/scene.gltf',
-    // In centimetres with the nose along -x: turned to face +z and sized by the 2.305 m wheelbase. Right-hand drive.
-    yaw: Math.PI / 2,
-    wheelbase: 2.305,
-    wheel: /\/Cylinder0(03|04|05|11|14|15|16)\//,
-    steer: /\/Plane_018004\//,
-    rightHand: true,
-    cabinMaterials: /^Material\.(130|008|040|005|012|003)$/,
-    kinds: [
-      [/^Material\.(024|019|018|032)$/, 'paint'],
-      [/^Material\.030$/, 'tyre'],
-      [/^Material\.004$/, 'rim'],
-      [/^Material\.(123|037)$/, 'chrome'],
-      [/^Material\.023$/, 'light'],
-      [/^Material\.0(26|35)$/, 'tail'],
-      [/^Material\.0(41|42)$/, 'lamp'],
-      [/^Material\.017$/, 'signal'],
-      [/^Material\.016$/, 'plate'],
-      [/^Material\.(033|039|009)$/, 'glass'],
-      [/^Material\.013$/, 'cage'],
-      [/^Material\.001$/, 'metal'],
     ],
   },
   {

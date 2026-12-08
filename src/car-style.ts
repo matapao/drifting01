@@ -135,26 +135,6 @@ const LOOKS: Record<string, DriftLook> = {
       p.top((t) => bands.forEach((colour, k) => t.stripe(0.12 + k * 0.08, 0.17 + k * 0.08, colour)));
     },
   },
-  // Kouki two-tone: a dark lower body under a thin accent line, a door roundel, bronze wheels and a ducktail.
-  s13: {
-    rim: [0x9a6a35, 0.3, 0.36],
-    wheel: 'split10',
-    cage: 0xf2c230,
-    banner: 'SIDEWAYS',
-    number: '13',
-    wing: { posts: 0.05, chord: 0.2, span: 0.8, plates: false },
-    camber: [-6, -1.5],
-    livery(p) {
-      const { front, rear, beltline } = p.box;
-      const lower = p.base.getHSL({ h: 0, s: 0, l: 0 }).l < 0.25 ? '#c9cbc8' : '#2a2c30';
-      const line = beltline * 0.5;
-      p.sides((s) => {
-        s.poly(lower, [[front + 0.2, -0.1], [front + 0.2, line], [rear - 0.2, line], [rear - 0.2, -0.1]]);
-        s.poly(p.pickAccent(['#d23a2f', '#f2c230', '#2fd8ff']), [[front + 0.2, line + 0.015], [front + 0.2, line + 0.035], [rear - 0.2, line + 0.035], [rear - 0.2, line + 0.015]]);
-        s.roundel(this.number, p.door(), (line + beltline) / 2 + 0.02, 0.11, p.contrast(), p.ink());
-      });
-    },
-  },
   // A long diagonal band from the front wheel up to the tail, a bonnet stripe, white wheels and a wing.
   '180sx': {
     rim: [0xe8e8e2, 0.1, 0.45],
@@ -173,86 +153,6 @@ const LOOKS: Record<string, DriftLook> = {
         s.number(this.number, p.door(), beltline - 0.22, 0.24, p.contrast(), band);
       });
       p.top((t) => t.stripe(-0.22, 0.22, band));
-    },
-  },
-  // Kaido VIP: a gold line along the waist, the number small on the rear door, gold wheels and no wing.
-  laurel: {
-    rim: [0xb8963f, 0.35, 0.32],
-    wheel: 'mesh',
-    cage: 0xb8963f,
-    banner: 'KAIDO',
-    number: '32',
-    wing: null,
-    camber: [-6, -2],
-    livery(p) {
-      const { front, rear, beltline, rearAxle } = p.box;
-      const y = beltline - 0.17;
-      p.sides((s) => {
-        s.poly('#c9a646', [[front + 0.2, y], [front + 0.2, y + 0.025], [rear - 0.2, y + 0.025], [rear - 0.2, y]]);
-        s.poly('#c9a646', [[front + 0.2, y - 0.04], [front + 0.2, y - 0.03], [rear - 0.2, y - 0.03], [rear - 0.2, y - 0.04]]);
-        s.roundel(this.number, rearAxle + 0.55, y - 0.18, 0.09, p.contrast(), p.ink());
-      });
-    },
-  },
-  // Old-school: twin stripes over the top and down the tail, a door roundel, gold wheels, a small ducktail.
-  '240z': {
-    rim: [0xb8963f, 0.35, 0.32],
-    wheel: 'spoke8',
-    cage: 0xd23a2f,
-    banner: 'SIDEWAYS',
-    number: '30',
-    wing: { posts: 0.04, chord: 0.18, span: 0.78, plates: false },
-    camber: [-6.5, -1.5],
-    livery(p) {
-      const stripe = p.pickAccent(['#d23a2f', '#f2c230', '#f1efe8']);
-      p.top((t) => {
-        t.stripe(-0.3, -0.18, stripe);
-        t.stripe(0.18, 0.3, stripe);
-      });
-      p.sides((s) => {
-        s.roundel(this.number, p.door(), p.box.beltline - 0.24, 0.14, p.contrast(), p.ink());
-        s.poly(stripe, [[p.box.front + 0.2, 0.3], [p.box.front + 0.2, 0.34], [p.box.rear - 0.2, 0.34], [p.box.rear - 0.2, 0.3]]);
-      });
-    },
-  },
-  // Three bands that rise and spread towards the tail, black wheels and a GT wing.
-  '350z': {
-    rim: [0x151618, 0.3, 0.4],
-    wheel: 'spoke5',
-    cage: 0xff5a2a,
-    banner: 'DRIFTING',
-    number: '33',
-    wing: { posts: 0.22, chord: 0.3, span: 0.9, plates: true },
-    camber: [-6.5, -1.5],
-    livery(p) {
-      const { frontAxle, rear, beltline } = p.box;
-      const colours = [p.pickAccent(['#ff5a2a', '#2fd8ff', '#c6ff2e']), p.contrast(), '#7c7f83'];
-      p.sides((s) => {
-        colours.forEach((colour, k) => {
-          const y = 0.34 + k * 0.08;
-          s.poly(colour, [[frontAxle - 0.1, y], [frontAxle - 0.1, y + 0.04], [rear - 0.2, y + 0.18 + k * 0.05], [rear - 0.2, y + 0.06 + k * 0.03]]);
-        });
-        s.number(this.number, p.door(), beltline - 0.2, 0.22, p.contrast(), p.ink());
-      });
-    },
-  },
-  // Retro racer: thin stripes low along the sides, a door roundel, white wheels, no wing.
-  mx5: {
-    rim: [0xe8e8e2, 0.1, 0.45],
-    wheel: 'spoke6',
-    cage: 0x2f6b4a,
-    banner: 'SIDEWAYS',
-    number: '58',
-    wing: null,
-    camber: [-6, -1.5],
-    livery(p) {
-      const stripe = p.pickAccent(['#f2c230', '#d23a2f', '#2fd8ff']);
-      const { front, rear } = p.box;
-      p.sides((s) => {
-        s.poly(stripe, [[front + 0.2, 0.3], [front + 0.2, 0.34], [rear - 0.2, 0.34], [rear - 0.2, 0.3]]);
-        s.poly(p.contrast(), [[front + 0.2, 0.36], [front + 0.2, 0.38], [rear - 0.2, 0.38], [rear - 0.2, 0.36]]);
-        s.roundel(this.number, p.door(), 0.54, 0.12, p.contrast(), p.ink());
-      });
     },
   },
   // An angular slash from behind the front wheel to the tail over a contrast edge, black wheels, a big wing.

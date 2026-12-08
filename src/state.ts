@@ -1,4 +1,5 @@
 // Shared mutable state. Plain data only, so every other module can import it without cycles.
+import { carById } from './cars';
 import { LAP_DIRECTION } from './track-data';
 
 export type SurfaceKind = 'tarmac' | 'kerb' | 'gravel' | 'grass';
@@ -98,6 +99,8 @@ export const options = { assist: true, sound: true, color: 0, car: 'retro' };
 Object.assign(options, store.get('opt', {}));
 // Settings saved while there was a shadows switch still carry it.
 delete (options as Record<string, unknown>).shadows;
+// A car saved by a build that offered it, and this one doesn't, gives way to the Pro-am.
+options.car = carById(options.car).id;
 
 export const app = {
   mode: 'menu' as 'menu' | 'play',

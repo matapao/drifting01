@@ -27,45 +27,10 @@
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "S13 model",
-      "artist": "bagged_ls (lstance)",
-      "work": "1992 Nissan Silvia S13",
-      "url": "https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a",
-      "license": "CC-BY-4.0"
-    },
-    {
-      "slot": "Laurel model",
-      "artist": "Okopchi",
-      "work": "Nissan laurel c32",
-      "url": "https://sketchfab.com/3d-models/nissan-laurel-c32-ae7e2f7f60d3489a94ce7a9ebb1f958a",
-      "license": "CC-BY-4.0"
-    },
-    {
       "slot": "R32 model",
       "artist": "Blue3D (Blueberry12)",
       "work": "Nissan Skyline R32 GTR",
       "url": "https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396",
-      "license": "CC-BY-4.0"
-    },
-    {
-      "slot": "240Z model",
-      "artist": "danok98",
-      "work": "Nissan 240z Rocket Bunny",
-      "url": "https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0",
-      "license": "CC-BY-4.0"
-    },
-    {
-      "slot": "350Z model",
-      "artist": "Blue3D (Blueberry12)",
-      "work": "Nissan 350Z",
-      "url": "https://sketchfab.com/3d-models/nissan-350z-0b6b898a28364c389b0ac82e9b476f1a",
-      "license": "CC-BY-4.0"
-    },
-    {
-      "slot": "MX-5 model",
-      "artist": "Ricy (ngon_3d)",
-      "work": "1990 Mazda Miata NA",
-      "url": "https://sketchfab.com/3d-models/1990-mazda-miata-na-7acee5044310499f85df631b203227b5",
       "license": "CC-BY-4.0"
     },
     {
@@ -127,7 +92,7 @@
   ],
   "back": [
     "A drifting game: get the car sideways, hold the slide and chain the points.",
-    "Pick from eleven cars, from an S13 and an R32 to a Volvo 240, in stock trim or drift styling.",
+    "Pick from six cars, from an R32 and an E30 to a Volvo 240, in stock trim or drift styling.",
     "The wider and faster the slide, the more it scores, and the multiplier climbs while you hold it.",
     "Drive from behind, from the bonnet, or from the driver's seat with the wheel turning in your hands.",
     "Play with keys or touch, with the phone held sideways."

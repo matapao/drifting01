@@ -100,12 +100,6 @@ export const CAR_COLOURS: readonly (readonly [name: string, colour: number, meta
 ];
 const isMetallic = (colour: number) => CAR_COLOURS.find(([, c]) => c === colour)?.[2] ?? false;
 
-/** The lower body of the two-tone cars in their stock look, in the colours they're modelled in. */
-const TWO_TONE: Record<string, { colour: number; metallic: boolean }> = {
-  s13: { colour: 0xa09a8f, metallic: true },
-  laurel: { colour: 0x7d655f, metallic: false },
-};
-
 let style: CarStyle = store.get<CarStyle>('style', 'stock') === 'drift' ? 'drift' : 'stock';
 export const carStyle = (): CarStyle => style;
 
@@ -670,15 +664,7 @@ function buildRig(rig: CarRig, visual: CarVisual, visualId: string, colour: numb
       rig.glass.push(banner);
       rig.owned.push(rim, cage, banner);
     }
-    // A two-tone car's lower body keeps its own colour in the stock look; a drift build is resprayed in one.
-    const lower = TWO_TONE[visualId];
-    if (lower && !drift) {
-      const paint2 = bodyPaint(lower.colour, lower.metallic, null, box);
-      rig.owned.push(paint2);
-      finishes.paint2 = paint2;
-    }
-    const finishOf = (kind: Finish): Material =>
-      kind === 'paint' ? paint : kind === 'paint2' ? (finishes.paint2 ?? paint) : (finishes[kind] ?? FINISHES[kind]);
+    const finishOf = (kind: Finish): Material => (kind === 'paint' || kind === 'paint2' ? paint : (finishes[kind] ?? FINISHES[kind]));
     const materials = (groups: PackedCar['body']['groups'], own: Partial<Record<Finish, Material>> = {}) =>
       groups.map((g) => own[g.kind] ?? finishOf(g.kind));
     const add = (mesh: PackedMesh, parent: Group = rig.chassis) => {

@@ -19,7 +19,7 @@ interface FaceSize {
 }
 
 /** What a cell of a lamp is: the colour of its lens, and whether it lights with the tail lamps and brakes. */
-type Light = 'tail' | 'red' | 'reflector' | 'amber' | 'clear' | 'smoke';
+type Light = 'tail' | 'red' | 'reflector' | 'amber' | 'clear';
 const LIGHTS: Record<Light, { colour: string; glow?: string }> = {
   tail: { colour: '#a8130f', glow: '#ff2c1a' },
   // Red that doesn't light with the brakes: a fog lamp, a reflector, a side marker.
@@ -28,8 +28,6 @@ const LIGHTS: Record<Light, { colour: string; glow?: string }> = {
   amber: { colour: '#e98b1d' },
   // A reversing lamp, a clear indicator, a parking lamp: frosted white.
   clear: { colour: '#d8dbdc' },
-  // Smoked red, nearly black until it's lit.
-  smoke: { colour: '#3b0f10', glow: '#ff2c1a' },
 };
 
 /** The moulding in a lens that breaks up the light: ribs across, a grid of small prisms, upright flutes, diamonds. */
@@ -371,32 +369,6 @@ const FACES: Record<string, FaceSpec[]> = {
       },
     },
   ],
-  // A smoked red band over amber, the reversing lamp at the inner end; wide grey headlamps ending in an amber corner,
-  // with indicators in the bumper and fog lamps under them.
-  laurel: [
-    {
-      on: 'tail',
-      end: -1,
-      draw(p) {
-        p.fill('#141516');
-        p.cell(p.size.inner, p.end, 0.744, 0.79, 'smoke', 'ribs', 0.005);
-        p.cell(p.size.inner, 0.455, 0.677, 0.724, 'clear', 'grid', 0.005);
-        p.cell(0.461, p.end, 0.677, 0.724, 'amber', 'ribs', 0.005);
-      },
-    },
-    {
-      on: 'light',
-      end: 1,
-      draw(p) {
-        p.fill('#16181a');
-        const corner = 0.745;
-        p.headlamp(p.size.inner + 0.003, corner - 0.004, 0.616, 0.76, { bowls: 2, radius: 0.006 });
-        p.cell(corner, p.end, 0.616, 0.76, 'amber', 'grid', 0.006);
-        p.cell(0.465, 0.664, 0.465, 0.543, 'amber', 'ribs', 0.006);
-        p.cell(0.47, 0.678, 0.333, 0.431, 'clear', 'flutes', 0.008);
-      },
-    },
-  ],
   // Three bands, the clear indicator over two of red; the amber indicators at the headlamps' outer corners are drawn
   // on the corner of their clear cover.
   e36: [
@@ -419,50 +391,6 @@ const FACES: Record<string, FaceSpec[]> = {
         p.cell(p.size.inner, p.end, p.size.low, p.size.high, 'amber', 'grid', 0.006);
       },
     },
-  ],
-  // A ribbed red band under amber and the clear reversing lamp, each its own part of the model; twin reflectors in
-  // each headlamp and a clear corner, the indicators amber.
-  s13: [
-    { on: 'tail', end: -1, draw: whole('tail', 'ribs') },
-    { on: 'signal', end: -1, draw: whole('amber', 'grid') },
-    { on: 'light', end: -1, draw: whole('clear', 'grid') },
-    {
-      on: 'light',
-      end: 1,
-      draw(p) {
-        p.fill('#1b1d20');
-        p.headlamp(0.31, 0.453, 0.534, 0.616, { radius: 0.006 });
-        p.headlamp(0.474, 0.63, 0.533, 0.616, { radius: 0.006 });
-        p.cell(0.664, p.end, 0.54, 0.618, 'clear', 'grid', 0.006);
-      },
-    },
-    { on: 'signal', end: 1, draw: whole('amber', 'grid') },
-  ],
-  // Red over amber, the reversing lamp at the inner end, in a chrome-rimmed lamp; round headlamps in their bowls and
-  // amber indicators under the bumper.
-  '240z': [
-    {
-      on: 'tail',
-      end: -1,
-      up: [0.45, 0.7],
-      draw(p) {
-        p.fill('#151617');
-        const mid = p.up(0.5);
-        p.cell(p.size.inner, p.end, mid + 0.003, p.size.high, 'tail', 'ribs', 0.005);
-        p.cell(p.size.inner, 0.37, p.size.low, mid - 0.003, 'clear', 'grid', 0.005);
-        p.cell(0.376, p.end, p.size.low, mid - 0.003, 'amber', 'ribs', 0.005);
-      },
-    },
-    {
-      on: 'light',
-      end: 1,
-      wrap: false,
-      draw(p) {
-        p.fill('#2a2d31');
-        p.headlamp(p.size.inner, p.size.outer, p.size.low, p.size.high, { round: true });
-      },
-    },
-    { on: 'signal', end: 1, draw: whole('amber', 'grid') },
   ],
   // Four round tail lamps, rings of red round each reflector; a projector and a reflector in each headlamp.
   r32: [
@@ -516,33 +444,6 @@ const FACES: Record<string, FaceSpec[]> = {
       },
     },
   ],
-  // An oval lamp running round the corner: the round reversing lamp ringed in red at the inner end, then amber, then
-  // red; clear parking lamps in the bumper with amber inside.
-  mx5: [
-    {
-      on: 'tail',
-      end: -1,
-      up: [0.5, 0.75],
-      draw(p) {
-        p.fill('#1c0607');
-        p.cell(0.468, 0.575, p.size.low, p.size.high, 'amber', 'grid', 0.005);
-        p.cell(0.581, p.end, p.size.low, p.size.high, 'tail', 'grid', 0.005);
-        p.ring(0.41, p.up(0.5), 0.056, 'tail', 'clear');
-      },
-    },
-    {
-      on: 'signal',
-      end: 1,
-      beyond: 1.5,
-      across: [0.3, 0.66],
-      wrap: false,
-      draw(p) {
-        p.fill('clear');
-        p.cell(p.size.inner, p.end, p.size.low, p.size.high, 'clear', 'grid', 0.005);
-        p.cell(p.out(0.18), p.out(0.82), p.up(0.25), p.up(0.75), 'amber', 'prisms', 0.005);
-      },
-    },
-  ],
   // The pop-up headlamps' twin reflectors; the round tail lamps are modelled.
   fd: [
     {
@@ -556,14 +457,6 @@ const FACES: Record<string, FaceSpec[]> = {
     },
   ],
 };
-
-/** A lamp all of one light, edge to edge. */
-function whole(light: Light, lens: Lens) {
-  return (p: Painter) => {
-    p.fill(light);
-    p.cell(p.size.inner, p.end, p.size.low, p.size.high, light, lens, 0.005);
-  };
-}
 
 /** Measures a face's lamp from the triangles of its finish on the body: where it is and how it turns the corner. */
 function measure(body: PackedMesh, spec: FaceSpec): FaceSize | null {

@@ -57,12 +57,7 @@ Made in this game's code, and MIT like it:
 The code is MIT (see `LICENSE`). Everything else is open too:
 
 - Pro-am car: “Retro Car With Interior (PSX asset)” by [Bricchi Games](https://bricchi-games.itch.io/retro-car-with-interior), CC BY 4.0.
-- S13: “1992 Nissan Silvia S13” by [bagged_ls](https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a), CC BY 4.0.
-- Laurel: “Nissan laurel c32” by [Okopchi](https://sketchfab.com/3d-models/nissan-laurel-c32-ae7e2f7f60d3489a94ce7a9ebb1f958a), CC BY 4.0.
 - R32: “Nissan Skyline R32 GTR” by [Blue3D](https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396), CC BY 4.0.
-- 240Z: “Nissan 240z Rocket Bunny” by [danok98](https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0), CC BY 4.0.
-- 350Z: “Nissan 350Z” by [Blue3D](https://sketchfab.com/3d-models/nissan-350z-0b6b898a28364c389b0ac82e9b476f1a), CC BY 4.0.
-- MX-5: “1990 Mazda Miata NA” by [Ricy](https://sketchfab.com/3d-models/1990-mazda-miata-na-7acee5044310499f85df631b203227b5), CC BY 4.0.
 - FD: “Mazda RX-7” by [Jiaxing](https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43), CC BY 4.0.
 - E30: “[FREE] BMW M3 E30” by [Martin Trafas](https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422), CC BY 4.0.
 - E36: “BMW E36 M3” by [Martin Trafas](https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac), CC BY 4.0.
