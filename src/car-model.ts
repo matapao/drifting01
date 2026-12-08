@@ -3,12 +3,15 @@ import {
   BoxGeometry,
   CircleGeometry,
   DoubleSide,
+  Frustum,
   Group,
   type Material,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
   RingGeometry,
+  Sphere,
   Vector3,
 } from 'three';
 import { CAGE_HOOP, columnTach, fittedCabin, type Gauge, type Glasshouse, glasshouseOf, rollCage } from './car-cabin';
@@ -34,7 +37,7 @@ import { carById, type CarShape, type CarSpec, DEFAULT_CAR, DEFAULT_SHAPE } from
 import { clamp, lerp } from './math';
 import { CAR, type CarSetup, useCar } from './physics';
 import { carShadow } from './car-shadow';
-import { scene } from './stage';
+import { camera, scene } from './stage';
 import { car, type Car, controls, store } from './state';
 import { heightAt, slopeAt } from './terrain';
 
@@ -151,6 +154,9 @@ const newRig = () => ({
   owned: [] as { dispose(): void }[],
   /** Another player's car has tail lamps of its own, lit when that player brakes. */
   tail: null as MeshStandardMaterial | null,
+  /** What it shows: the model of a car by its id, or 'box' for the stand-in; and whether in the drift look. */
+  shows: 'box',
+  drift: false,
 });
 export type CarRig = ReturnType<typeof newRig>;
 
@@ -401,6 +407,11 @@ export function buildOtherCar(other: CarRig, parts: CarParts, colour: number, dr
   buildRig(other, parts.visual, parts.spec.id, colour, drift, setup, false);
 }
 
+/** Another player's car as a box, while its model loads (or if it won't), so it's never missing from the track. */
+export function buildStandInCar(other: CarRig, colour: number, setup: CarSetup): void {
+  buildRig(other, { kind: 'box' }, DEFAULT_CAR.id, colour, false, setup, false);
+}
+
 /** Takes another player's car out of the scene. */
 export function dropOtherCar(other: CarRig): void {
   scene.remove(other.root);
@@ -431,6 +442,8 @@ function buildRig(rig: CarRig, visual: CarVisual, visualId: string, colour: numb
   if (rig.tail) rig.owned.push(rig.tail);
   const drift = look && visual.kind !== 'box';
   rig.fit = fitFor(visual, visualId, drift);
+  rig.shows = visual.kind === 'box' ? 'box' : visualId;
+  rig.drift = drift;
 
   if (visual.kind === 'packed') {
     const { car: packed, house, wheels } = visual;
@@ -597,6 +610,22 @@ export function driverView(pos: Vector3, quat: Quaternion): boolean {
   pos.copy(rig.chassis.localToWorld(eyeWorld));
   rig.chassis.getWorldQuaternion(quat);
   return true;
+}
+
+const viewed = { frustum: new Frustum(), matrix: new Matrix4(), sphere: new Sphere() };
+
+/**
+ * A car as this screen draws it, for anything outside checking what a player sees: its model ('box' while the stand-in
+ * shows), its look, whether it's in the scene and shown, and whether the camera has it in view. The driven car's by
+ * default.
+ */
+export function carOnScreen(of: CarRig = rig): { model: string; drift: boolean; shown: boolean; inView: boolean } {
+  const shown = of.root.parent === scene && of.root.visible && of.root.children.length > 0;
+  camera.updateMatrixWorld();
+  viewed.frustum.setFromProjectionMatrix(viewed.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  viewed.sphere.center.copy(of.root.position).y += 0.7;
+  viewed.sphere.radius = 2.2;
+  return { model: of.shows, drift: of.drift, shown, inView: shown && viewed.frustum.intersectsSphere(viewed.sphere) };
 }
 
 const UP = new Vector3(0, 1, 0);

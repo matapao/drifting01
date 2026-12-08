@@ -3,25 +3,107 @@ import { shakeCamera, snapCamera } from './camera';
 import { byId } from './dom';
 import { skids } from './effects';
 import { flashChainLost, formatTime, showToast } from './hud';
+import { others } from './players';
 import { viewCanvas } from './stage';
 import { app, car, type Car, game, options, recordKey, store } from './state';
 import { lapHeading, nearestOnTrack, track } from './track';
 import { LAP_DIRECTION } from './track-data';
 
-/** Metres between places on the grid, one behind the other. */
-const GRID_GAP = 9;
+/**
+ * The grid behind the start line: two abreast, the second of each row a little further back, so everyone on the front
+ * row sees the other from the start. In metres: from the line to the front row, between rows, the stagger, and either
+ * side of the centreline.
+ */
+const GRID = { front: 15, row: 8, stagger: 1.5, side: 2.1, places: 16 };
+
+/** How close two cars may stand: each is two discs along its length, DISC either side of its middle, whose centres
+ *  stay APART from any other car's. */
+const DISC = 1.4;
+const APART = 2.3;
+
+/** Where a car is put: a station, a point and a heading. */
+interface Spot {
+  i: number;
+  x: number;
+  z: number;
+  th: number;
+}
+
+/** The station `metres` before station i, the way the lap runs. */
+function before(i: number, metres: number): number {
+  const n = track.N;
+  return (((i - Math.round(metres / track.step) * LAP_DIRECTION) % n) + n) % n;
+}
+
+/** A spot at station i, `lateral` metres to one side of the centreline but on the asphalt, facing the way the lap runs. */
+function spotAt(i: number, lateral: number): Spot {
+  const off = Math.sign(lateral) * Math.min(Math.abs(lateral), Math.max(0, track.HW[i] - 1.2));
+  return { i, x: track.X[i] + track.NX[i] * off, z: track.Z[i] + track.NZ[i] * off, th: lapHeading(i) };
+}
+
+/** Place k on the grid, from 0 on the front row. */
+function gridSpot(k: number): Spot {
+  const second = k % 2;
+  const metres = GRID.front + Math.floor(k / 2) * GRID.row + second * GRID.stagger;
+  return spotAt(before(game.startIdx, metres), second ? -GRID.side : GRID.side);
+}
+
+/** Every car on the track but `body`: this screen's own and the other players' that are placed. */
+function carsBut(body: Car): Car[] {
+  const cars = body === car ? [] : [car];
+  for (const other of others.values()) if (other.placed && other.body !== body) cars.push(other.body);
+  return cars;
+}
+
+/** Whether a car at the spot would stand clear of all of these. */
+function clearOf(spot: Spot, cars: readonly Car[]): boolean {
+  const sx = Math.sin(spot.th) * DISC;
+  const sz = Math.cos(spot.th) * DISC;
+  for (const other of cars) {
+    const ox = Math.sin(other.th) * DISC;
+    const oz = Math.cos(other.th) * DISC;
+    for (const a of [-1, 1]) {
+      for (const b of [-1, 1]) {
+        if (Math.hypot(spot.x + a * sx - other.x - b * ox, spot.z + a * sz - other.z - b * oz) < APART) return false;
+      }
+    }
+  }
+  return true;
+}
 
 /**
- * Puts a car on the centreline, stopped: at the nearest point, or on the grid before the start line, in the
- * place of the player driving it. Returns the station.
+ * Puts a car on the track, stopped, where no other car stands: on the grid before the start line, in the place of the
+ * player driving it (P1 on pole, P2 beside it, and so on) or the first free one from the front; or back on the track
+ * where it is, on the centreline or beside it, or further back. Returns the station. Every screen shows a player's car
+ * in the same place: the screen that runs the game puts it there from the cars it has, and sends it to the others.
  */
 export function placeCar(body: Car, toGrid: boolean, player: number): number {
-  const n = track.N;
-  const back = 30 + Math.round((((player - 1) % 8) * GRID_GAP) / track.step);
-  const i = toGrid ? (((game.startIdx - back * LAP_DIRECTION) % n) + n) % n : nearestOnTrack(body.x, body.z).i;
-  body.x = track.X[i];
-  body.z = track.Z[i];
-  body.th = lapHeading(i);
+  const cars = carsBut(body);
+  let spot: Spot | undefined;
+  if (toGrid) {
+    const own = gridSpot((((player - 1) % GRID.places) + GRID.places) % GRID.places);
+    if (clearOf(own, cars)) spot = own;
+    for (let k = 0; k < GRID.places && !spot; k++) {
+      const place = gridSpot(k);
+      if (clearOf(place, cars)) spot = place;
+    }
+    spot ??= own;
+  } else {
+    const at = nearestOnTrack(body.x, body.z).i;
+    for (let back = 0; back <= 42 && !spot; back += 6) {
+      for (const lateral of [0, GRID.side, -GRID.side]) {
+        const place = spotAt(before(at, back), lateral);
+        if (clearOf(place, cars)) {
+          spot = place;
+          break;
+        }
+      }
+    }
+    spot ??= spotAt(at, 0);
+  }
+  body.x = spot.x;
+  body.z = spot.z;
+  body.th = spot.th;
   body.vx = body.vz = body.r = body.delta = 0;
   body.gear = 1;
   body.spin = 0;
@@ -29,10 +111,10 @@ export function placeCar(body: Car, toGrid: boolean, player: number): number {
   body.omega.fill(0);
   body.axb = 0;
   body.ayb = 0;
-  return i;
+  return spot.i;
 }
 
-/** Puts the driven car back on the centreline: at the nearest point, or on the grid before the start line. */
+/** Puts the driven car back on the track, clear of the other cars: near where it is, or on the grid before the start line. */
 export function respawn(toGrid = false): void {
   game.idx = placeCar(car, toGrid, app.player);
   car.spawn = ++game.spawns;

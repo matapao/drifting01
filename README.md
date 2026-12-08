@@ -25,6 +25,15 @@ fast ones it raises it again. "Held" in the readout means a step down didn't bri
 The light is a bright overcast day, so nothing casts a live shadow: the ground is darkened once where the sky is
 hidden from it (under the trees, at the foot of the barriers), and the car carries a soft shadow of its own.
 
+## Several players
+
+`src/hooks.ts` lets something outside the game drive it: a multiplayer layer, a test, or a second car. Every screen
+draws every player's car, in the model, paint and look its driver picked, with a box standing in while a model loads.
+Cars start on a grid two abreast behind the start line, the second of each row a little further back, each player in
+its own place or the first free one; going back on the track or to the grid puts a car where no other car stands.
+`view()` says what a screen draws, for a test. A player is only a number to the game: it shows no name, logs nothing
+about anyone, and what goes between screens is numbers alone, each car's state and its driver's controls.
+
 ## Controls
 
 - Keyboard: W or ↑ gas, S or ↓ brake and reverse, A D or ← → steer, Space e-brake, C camera, R back on

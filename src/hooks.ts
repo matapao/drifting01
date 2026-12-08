@@ -10,10 +10,12 @@
 //   predict(input, dt)           only this screen's car on by dt, with that input
 //   simulate(on)                 false: step nothing, only show the state given
 //   blend(a, b, t)               a car between two of its states, for smooth drawing
+//   view()                       every car as this screen draws it, for a test: its model, look, place and whether
+//                                the camera has it in view
 
-import { CAR_COLOURS, carStyle } from './car-model';
+import { CAR_COLOURS, carOnScreen, carStyle } from './car-model';
 import { CARS } from './cars';
-import { placeCar } from './game';
+import { placeCar, respawn } from './game';
 import { readControls } from './input';
 import { clamp } from './math';
 import { CAR, physicsStep, PHYSICS_STEP } from './physics';
@@ -107,8 +109,11 @@ const stepsIn = (dt: number) => Math.max(1, Math.round(dt / PHYSICS_STEP));
 
 const hooks = {
   me(id: number): void {
+    const was = app.player;
     app.player = id;
     removePlayer(id);
+    // Still in the menu before the first drive: to this player's own place on the grid.
+    if (id !== was && sim.ready && !app.started) respawn(true);
   },
 
   join(id: number): void {
@@ -178,7 +183,9 @@ const hooks = {
       intoControls(input, steered);
       return;
     }
-    const player = others.get(id);
+    // A driver the game hasn't been told has joined (one in the space before this screen came to run the game) gets
+    // a car of its own with its first input: whoever steers is on the track.
+    const player = others.get(id) ?? (isNumbers(input, INPUT) ? addPlayer(id) : undefined);
     if (!player) return;
     intoControls(input, player.input);
     if (!isNumbers(input, INPUT)) return;
@@ -201,6 +208,15 @@ const hooks = {
     // Alone, the menu pauses the drive, as it does when the game runs itself.
     if (!others.size && app.mode !== 'play') return;
     for (let n = stepsIn(dt); n > 0; n--) stepWorld(PHYSICS_STEP, steered);
+  },
+
+  view(): { id: number; own: boolean; model: string; drift: boolean; shown: boolean; inView: boolean; x: number; z: number }[] {
+    const drawn = [{ id: app.player, own: true, ...carOnScreen(), x: car.x, z: car.z }];
+    for (const [id, player] of others) {
+      const shown = player.rig ? carOnScreen(player.rig) : { model: '', drift: false, shown: false, inView: false };
+      drawn.push({ id, own: false, ...shown, x: player.body.x, z: player.body.z });
+    }
+    return drawn;
   },
 
   predict(input: unknown, dt: number): void {

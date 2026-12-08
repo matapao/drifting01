@@ -1,7 +1,18 @@
 // The other cars on the track: each driven by its own player's input, with a car, paint and look of its own,
-// and drawn as the driven car is. Alone there are none, and the game is as it always was.
+// and drawn as the driven car is, a box standing in until its model is here. Alone there are none, and the game is as
+// it always was.
 
-import { buildOtherCar, CAR_COLOURS, carParts, type CarParts, type CarRig, dropOtherCar, otherCarRig, syncCarRig } from './car-model';
+import {
+  buildOtherCar,
+  buildStandInCar,
+  CAR_COLOURS,
+  carParts,
+  type CarParts,
+  type CarRig,
+  dropOtherCar,
+  otherCarRig,
+  syncCarRig,
+} from './car-model';
 import { DEFAULT_CAR, DEFAULT_SHAPE } from './cars';
 import { skidStrips, type SkidStrips, tyreEffects } from './effects';
 import { surfaceAt } from './ground';
@@ -104,19 +115,25 @@ export function followGround(body: Car, setup: CarSetup, dt: number): void {
   }
 }
 
-/** Draws the other cars where they are now, building each one's car the first time and whenever it changes. */
+/**
+ * Draws the other cars where they are now, building each one's car the first time and whenever it changes: a box in
+ * its paint until its model is here. A car not on the track yet isn't drawn.
+ */
 export function showOthers(dt: number, stepped: boolean): void {
   for (const player of others.values()) {
-    const look = `${player.car}:${player.colour}:${player.drift}`;
-    if (player.parts && player.shown !== look) {
-      player.rig ??= otherCarRig();
-      buildOtherCar(player.rig, player.parts, (CAR_COLOURS[player.colour] ?? CAR_COLOURS[0])[1], player.drift, player.setup);
+    const colour = (CAR_COLOURS[player.colour] ?? CAR_COLOURS[0])[1];
+    const look = `${player.parts ? player.car : 'box'}:${player.colour}:${player.drift}`;
+    const rig = (player.rig ??= otherCarRig());
+    if (player.shown !== look) {
+      if (player.parts) buildOtherCar(rig, player.parts, colour, player.drift, player.setup);
+      else buildStandInCar(rig, colour, player.setup);
       player.shown = look;
     }
-    if (!player.rig || !player.placed) continue;
+    rig.root.visible = player.placed;
+    if (!player.placed) continue;
     const { body, input } = player;
     if (!stepped) followGround(body, player.setup, dt);
-    syncCarRig(player.rig, body, input.brake > 0.1 || input.hand, dt);
+    syncCarRig(rig, body, input.brake > 0.1 || input.hand, dt);
     tyreEffects(body, player.setup, input.gas, input.hand, player.strips, dt);
   }
 }
