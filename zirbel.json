@@ -7,10 +7,8 @@
   "entry": "index.html",
   "runsOn": "Phones, tablets and computers",
   "orientation": "landscape",
-  "madeBy": { "name": "bestrand", "url": "https://github.com/bestrand" },
   "source": "https://github.com/matapao/drifting01",
   "license": "MIT",
-  "stage": "alpha",
   "credits": [
     {
       "slot": "3D engine",
@@ -20,74 +18,74 @@
       "license": "MIT"
     },
     {
-      "slot": "R32 model",
+      "slot": "R32 model, changed for the game",
       "artist": "Blue3D (Blueberry12)",
       "work": "Nissan Skyline R32 GTR",
       "url": "https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "FD model",
+      "slot": "FD model, changed for the game",
       "artist": "Jiaxing (saitoyang)",
       "work": "Mazda RX-7",
       "url": "https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "E30 model",
-      "artist": "Martin Trafas (TinoD2)",
+      "slot": "E30 model, changed for the game",
+      "artist": "Martin Trafas (Bexxie)",
       "work": "[FREE] BMW M3 E30",
       "url": "https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "E36 model",
-      "artist": "Martin Trafas (TinoD2)",
+      "slot": "E36 model, changed for the game",
+      "artist": "Martin Trafas (Bexxie)",
       "work": "BMW E36 M3",
       "url": "https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "240 model",
+      "slot": "240 model, changed for the game",
       "artist": "Libau Media (robinmikart)",
       "work": "Volvo 240 styled sedan car downloadable",
       "url": "https://sketchfab.com/3d-models/volvo-240-styled-sedan-car-downloadable-66697669831b47cea7874fc8c4544e74",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "Track",
-      "artist": "OpenStreetMap contributors",
-      "work": "Way 516158930",
-      "url": "https://www.openstreetmap.org/way/516158930",
+      "slot": "Track and ground",
+      "artist": "© OpenStreetMap contributors",
+      "work": "Map data round Kaupangerskogen, way 516158930",
+      "url": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0"
     },
     {
-      "slot": "Terrain heights",
-      "artist": "Kartverket",
-      "work": "Terrain model (DTM 1 m)",
-      "url": "https://www.kartverket.no",
+      "slot": "Heights, trees and valley",
+      "artist": "© Kartverket",
+      "work": "National height model and laser scan Delområder Indre Sogn 10pkt 2019",
+      "url": "https://www.kartverket.no/api-og-data/vilkar-for-bruk",
       "license": "CC-BY-4.0"
     },
     {
-      "slot": "Fonts",
-      "artist": "Indian Type Foundry",
+      "slot": "Font",
+      "artist": "The Teko Project Authors",
       "work": "Teko",
       "url": "https://github.com/googlefonts/teko",
       "license": "OFL-1.1"
     },
     {
-      "slot": "Fonts",
-      "artist": "Omnibus-Type",
+      "slot": "Font",
+      "artist": "The Saira Project Authors (Omnibus-Type)",
       "work": "Saira Semi Condensed",
       "url": "https://github.com/Omnibus-Type/Saira",
       "license": "OFL-1.1"
     }
   ],
   "back": [
-    "A drifting game: get the car sideways, hold the slide and chain the points.",
-    "Pick from five cars, from an R32 and an E30 to a Volvo 240, in stock trim or drift styling.",
+    "A drifting game on a real track at Kaupangerskogen in Sogndal: get the car sideways, hold the slide and chain the points.",
+    "Five cars, the R32, FD, E30, E36 and 240, each in stock trim or drift styling and the paint you pick.",
     "The wider and faster the slide, the more it scores, and the multiplier climbs while you hold it.",
-    "Drive from behind, from the bonnet, or from the driver's seat with the wheel turning in your hands.",
-    "Play with keys or touch, with the phone held sideways."
+    "Drive with keys, touch or a gamepad, or with your phone as the controller.",
+    "Up to four drive on one screen, each in a pane of its own, and other screens can join the same drive where the host links them."
   ]
 }

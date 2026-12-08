@@ -163,7 +163,7 @@ const ALL_CARS: CarSpec[] = [
     power: '340 hp',
     credit: {
       title: '[FREE] BMW M3 E30',
-      author: 'Martin Trafas (TinoD2)',
+      author: 'Martin Trafas (Bexxie)',
       url: 'https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422',
       licence: 'CC BY 4.0',
     },
@@ -197,7 +197,7 @@ const ALL_CARS: CarSpec[] = [
     power: '450 hp',
     credit: {
       title: 'BMW E36 M3',
-      author: 'Martin Trafas (TinoD2)',
+      author: 'Martin Trafas (Bexxie)',
       url: 'https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac',
       licence: 'CC BY 4.0',
     },

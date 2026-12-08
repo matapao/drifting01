@@ -93,3 +93,8 @@ The code is MIT (see `LICENSE`). Everything else is open too:
   and what was taken from it.
 - Fonts: Teko and Saira Semi Condensed, SIL OFL 1.1, served with the game from the `@fontsource` packages.
 - 3D engine: [three.js](https://threejs.org), MIT.
+
+The build carries `public/licences.txt` beside its `index.html`, and the menu's credits link to it: each car's
+attribution and the changes made to it, the map data's and the height model's notices, and the MIT licence of three.js
+and the SIL OFL 1.1 of the fonts in full, with their copyright lines, as those two licences ask of every copy. The game
+makes its own engine and tyre sounds (`src/engine-synth.ts`), and plays no recorded sound or music.
