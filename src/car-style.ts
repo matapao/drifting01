@@ -1,6 +1,7 @@
 // The drift look for every car: a livery and stickers laid onto the paint, the wheels' colour, pattern and camber,
-// a windscreen banner, a front lip, tow straps and a rear wing fitted to the body; the wheels themselves are made in
-// car-wheels.ts and the cage in car-cabin.ts. The stock look is the car as modelled.
+// a windscreen banner, a front lip, tow straps and, on a car without a spoiler of its own, a rear wing fitted to the
+// body; the wheels themselves are made in car-wheels.ts and the cage in car-cabin.ts. The stock look is the car as
+// modelled.
 //
 // The packed models have no texture coordinates, so the livery is projected by position instead: one picture
 // for each side of the car and one seen from above, blended by which way the surface faces.
@@ -53,7 +54,10 @@ interface DriftLook {
   cage: number;
   banner: string;
   number: string;
-  /** Rear wing: height of the posts, chord and span as a share of the car's width; null for none. */
+  /**
+   * Rear wing: height of the posts, chord and span as a share of the car's width; null for none. A car whose own
+   * model already has a spoiler or wing gets none, so the drift look never stacks a second one on top of it.
+   */
   wing: { posts: number; chord: number; span: number; plates: boolean } | null;
   /** Front and rear camber, in degrees. */
   camber: [front: number, rear: number];
@@ -91,14 +95,14 @@ const LOOKS: Record<string, DriftLook> = {
       p.top((t) => t.stripe(-0.34, -0.12, accent));
     },
   },
-  // Twin stripes over the top, a band down the sides, bronze wheels and a GT wing.
+  // Twin stripes over the top, a band down the sides, bronze wheels, and the GT-R's own spoiler on the boot lid.
   r32: {
     rim: [0x9a6a35, 0.3, 0.36],
     wheel: 'spoke6',
     cage: 0xf2c230,
     banner: 'DRIFTING',
     number: '32',
-    wing: { posts: 0.2, chord: 0.28, span: 0.88, plates: true },
+    wing: null,
     camber: [-6, -1.5],
     livery(p) {
       const stripe = p.contrast();
@@ -114,14 +118,15 @@ const LOOKS: Record<string, DriftLook> = {
       });
     },
   },
-  // Seventies touring car: three stripes along the sides and over the top, gold mesh-look wheels.
+  // Seventies touring car: three stripes along the sides and over the top, gold mesh-look wheels, and the M3's own
+  // wing.
   e30: {
     rim: [0xb8963f, 0.35, 0.32],
     wheel: 'mesh',
     cage: 0xe8762c,
     banner: 'SIDEWAYS',
     number: '30',
-    wing: { posts: 0.07, chord: 0.22, span: 0.84, plates: false },
+    wing: null,
     camber: [-6, -1.5],
     livery(p) {
       const bands = ['#f2a23a', '#d6342b', '#5a2d82'];
@@ -155,14 +160,15 @@ const LOOKS: Record<string, DriftLook> = {
       p.top((t) => t.stripe(-0.22, 0.22, band));
     },
   },
-  // An angular slash from behind the front wheel to the tail over a contrast edge, black wheels, a big wing.
+  // An angular slash from behind the front wheel to the tail over a contrast edge, black wheels, and the RX-7's own
+  // wing.
   fd: {
     rim: [0x151618, 0.3, 0.4],
     wheel: 'split10',
     cage: 0xc6ff2e,
     banner: 'SIDEWAYS',
     number: '99',
-    wing: { posts: 0.24, chord: 0.3, span: 0.9, plates: true },
+    wing: null,
     camber: [-6.5, -1.5],
     livery(p) {
       const { frontAxle, rearAxle, rear, beltline } = p.box;
@@ -174,14 +180,15 @@ const LOOKS: Record<string, DriftLook> = {
       });
     },
   },
-  // Split: the paint at the front, dark from the doors back on an angled edge, the number on the door.
+  // Split: the paint at the front, dark from the doors back on an angled edge, the number on the door, and its own
+  // lip spoiler on the boot lid.
   e36: {
     rim: [0x9a6a35, 0.3, 0.36],
     wheel: 'spoke5',
     cage: 0xff5a2a,
     banner: 'DRIFTING',
     number: '36',
-    wing: { posts: 0.2, chord: 0.28, span: 0.88, plates: true },
+    wing: null,
     camber: [-6.5, -1.5],
     livery(p) {
       const { rear, height } = p.box;

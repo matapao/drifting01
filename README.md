@@ -47,8 +47,8 @@ Made in this game's code, and MIT like it:
 
 - Each car's lamp faces, drawn cell by cell as the real car's lamps are laid out (`src/car-lamps.ts`).
 - A cabin for each car modelled without one, with live dials (`src/car-cabin.ts`, `src/car-gauges.ts`).
-- The drift look: wheels, brakes, roll cage, bucket seats, harnesses, wing and livery (`src/car-wheels.ts`,
-  `src/car-cabin.ts`, `src/car-style.ts`).
+- The drift look: wheels, brakes, roll cage, bucket seats, harnesses, livery, and a wing on a car without a spoiler
+  of its own (`src/car-wheels.ts`, `src/car-cabin.ts`, `src/car-style.ts`).
 - How far each car may sit lower, lean and steer before a tyre would touch its bodywork, measured from its
   model (`src/car-fit.ts`).
 
