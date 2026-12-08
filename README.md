@@ -22,6 +22,12 @@ per screen pixel. It goes by the time between frames: after two slow seconds it 
 fast ones it raises it again. "Held" in the readout means a step down didn't bring frames sooner (a browser held to
 30 fps, or a busy machine), so it stopped lowering.
 
+In a pane of a split screen, a frame with half the screen or less, every pane draws the whole scene again. Each
+starts at fewer pixels by its share of the screen (a quarter pane at one pixel per CSS pixel even on a sharper screen),
+draws the trees in detail only nearer the camera, and keeps its panels plain, without blurring the view behind them.
+Its timing and menu keep clear of the pane's left corners, where the player around it may put buttons. A square or
+upright view widens the camera, so the track either side of the car stays in sight.
+
 The light is a bright overcast day, so nothing casts a live shadow: the ground is darkened once where the sky is
 hidden from it (under the trees, at the foot of the barriers), and the car carries a soft shadow of its own.
 

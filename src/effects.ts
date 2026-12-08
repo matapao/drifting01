@@ -120,9 +120,12 @@ const smoke = (() => {
   scene.add(points);
 
   let head = 0;
+  /** Whether any puff was alive at the last update: with none, there is nothing to move or send to the GPU. */
+  let alive = false;
   return {
     mat: material,
     emit(x: number, z: number, vx: number, vz: number, strength: number, dirt: boolean): void {
+      alive = true;
       const i = head;
       head = (head + 1) % MAX_PUFFS;
       positions.set([x + rand(-0.2, 0.2), heightAt(x, z) + 0.25, z + rand(-0.2, 0.2)], i * 3);
@@ -133,11 +136,14 @@ const smoke = (() => {
       sizes[i] = 0;
     },
     update(dt: number): void {
+      if (!alive) return;
+      alive = false;
       for (let i = 0; i < MAX_PUFFS; i++) {
         if (ages[i] > lifetimes[i]) {
           alphas[i] = 0;
           continue;
         }
+        alive = true;
         ages[i] += dt;
         const life = ages[i] / lifetimes[i];
         velocities[i * 3] *= 1 - dt * 1.2;
@@ -157,6 +163,8 @@ const smoke = (() => {
     clear(): void {
       ages.fill(99);
       alphas.fill(0);
+      geometry.attributes.aAlpha.needsUpdate = true;
+      alive = false;
     },
   };
 })();

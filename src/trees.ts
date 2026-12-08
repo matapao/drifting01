@@ -28,14 +28,15 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { groundAt, isRoadside } from './ground';
 import { shadeSpot } from './ground-shade';
 import { clamp, lerp, seededRandom, TAU } from './math';
-import { scene } from './stage';
+import { scene, view } from './stage';
 import { TREES } from './surroundings-data';
 import { MAP_D, MAP_W, ORIGIN_X, ORIGIN_Z } from './track-data';
 import { surroundHeightAt, type Valley } from './valley';
 
 /**
  * Trees nearer the camera than NEAR metres are drawn in detail, and go back to plain once they're NEAR_LEAVE off, so a
- * tree on the line doesn't flick between the two as the camera sways.
+ * tree on the line doesn't flick between the two as the camera sways. In a pane of a split screen, nearer by its size:
+ * a quarter of the screen shows a tree at half the size the whole screen does.
  */
 const NEAR = 45;
 const NEAR_LEAVE = 50;
@@ -369,6 +370,7 @@ export function cullScenery(camera: PerspectiveCamera): void {
     wide.updateProjectionMatrix();
   }
   frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(wide.projectionMatrix, camera.matrixWorldInverse));
+  const detail = view.pane ? Math.max(0.5, Math.sqrt(view.share)) : 1;
   for (const stand of stands) {
     const { bounds, matrices, colours, meshes, isNear, variant } = stand;
     const filled = meshes.map(() => 0);
@@ -377,7 +379,7 @@ export function cullScenery(camera: PerspectiveCamera): void {
       bound.center.fromArray(bounds, i * 4);
       bound.radius = bounds[i * 4 + 3];
       const away = (bound.center.x - x) ** 2 + (bound.center.z - z) ** 2;
-      isNear[i] = away < (isNear[i] ? NEAR_LEAVE : NEAR) ** 2 ? 1 : 0;
+      isNear[i] = away < ((isNear[i] ? NEAR_LEAVE : NEAR) * detail) ** 2 ? 1 : 0;
       if (!frustum.intersectsSphere(bound)) continue;
       const which = variant[i] + (isNear[i] ? layouts : 0);
       const n = filled[which]++;

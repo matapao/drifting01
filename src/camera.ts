@@ -49,6 +49,13 @@ function verticalFor(across: number): number {
  * tall, and the usual vertical view would stretch the edges past 100 degrees there.
  */
 const MAX_ACROSS = 98;
+/**
+ * Narrowest they go from side to side, and the tallest view that may take. A square or upright view (a pane of a
+ * split screen beside another, or a phone held upright) at the usual vertical view would see too little of the track
+ * either side of the car.
+ */
+const MIN_ACROSS = 74;
+const MAX_UP = 84;
 
 /** About 88 degrees across on a wide screen; narrower screens get what fits without stretching the edges. */
 const insideFov = (): number => clamp(verticalFor(88), 60, 92);
@@ -141,6 +148,7 @@ export function updateCamera(dt: number): void {
   // Never inside the hillside.
   camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.4);
   camera.lookAt(rig.look);
-  camera.fov = lerp(camera.fov, Math.min(fov, verticalFor(MAX_ACROSS)), 1 - Math.exp(-dt * 3));
+  const fitted = Math.min(Math.max(fov, Math.min(verticalFor(MIN_ACROSS), MAX_UP)), verticalFor(MAX_ACROSS));
+  camera.fov = lerp(camera.fov, fitted, 1 - Math.exp(-dt * 3));
   camera.updateProjectionMatrix();
 }

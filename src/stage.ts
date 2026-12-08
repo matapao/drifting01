@@ -52,8 +52,30 @@ const modestGpu = (() => {
  */
 export const maxAnisotropy = Math.min(modestGpu ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
 
-/** The sharpest the game renders; `adaptResolution` comes down from here when frames run slow. */
-const maxPixelRatio = Math.min(devicePixelRatio || 1, isTouchDevice ? 1.5 : 1.75);
+/**
+ * How much of the screen the game's view has: all of it, or near enough, played on its own; a half or less in a pane
+ * of a split screen, each pane its own frame (inside which innerWidth and innerHeight are the pane's, screen and
+ * devicePixelRatio the whole screen's).
+ */
+export const view = { share: 1, pane: false };
+function measureView(): void {
+  view.share = Math.min(1, (innerWidth * innerHeight) / Math.max(1, screen.width * screen.height));
+  view.pane = view.share <= 0.6;
+  document.body.classList.toggle('pane', view.pane);
+}
+measureView();
+
+/**
+ * The sharpest the game renders: at most 1.75 pixels to a CSS pixel (1.5 on touch), and in a pane, fewer by the pane's
+ * share of the screen, though not under one a CSS pixel where the screen has that many. Every pane draws the whole
+ * scene again, and a pane is seen from as far off as the whole screen. `adaptResolution` comes down from here when
+ * frames run slow.
+ */
+function sharpest(): number {
+  const top = Math.min(devicePixelRatio || 1, isTouchDevice ? 1.5 : 1.75);
+  return view.pane ? Math.max(Math.min(1, top), top * Math.sqrt(view.share)) : top;
+}
+let maxPixelRatio = sharpest();
 renderer.setPixelRatio(modestGpu ? Math.min(1, maxPixelRatio) : maxPixelRatio);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -272,6 +294,10 @@ export function adaptResolution(elapsed: number, cpuMs: number): void {
 function resize(): void {
   const width = innerWidth;
   const height = innerHeight;
+  // A pane that changes size changes how sharp it may be.
+  measureView();
+  maxPixelRatio = sharpest();
+  if (renderer.getPixelRatio() > maxPixelRatio) renderer.setPixelRatio(maxPixelRatio);
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
