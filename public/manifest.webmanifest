@@ -1,6 +1,6 @@
 {
-  "name": "drifting01",
-  "short_name": "drifting01",
+  "name": "drifting",
+  "short_name": "drifting",
   "description": "A drifting game: hold the slide and chain the points.",
   "start_url": "./",
   "scope": "./",

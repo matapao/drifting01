@@ -63,7 +63,7 @@ interface DriftLook {
 const FONT = '"Saira Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 
 /** What the stickers say: drift talk, made up for the game. */
-const STICKERS = ['SIDEWAYS', 'CLUTCH KICK', 'FULL LOCK', 'TANDEM', 'TYRE SMOKE', 'LOCK TO LOCK', 'DRIFTING01'];
+const STICKERS = ['SIDEWAYS', 'CLUTCH KICK', 'FULL LOCK', 'TANDEM', 'TYRE SMOKE', 'LOCK TO LOCK', 'DRIFTING'];
 
 /** Drift builds of each car, styled after what they wear at events. No real brands or sponsors. */
 const LOOKS: Record<string, DriftLook> = {
@@ -72,7 +72,7 @@ const LOOKS: Record<string, DriftLook> = {
     rim: [0x151618, 0.3, 0.4],
     wheel: 'spoke6',
     cage: 0xd8ff3a,
-    banner: 'DRIFTING01',
+    banner: 'DRIFTING',
     number: '07',
     wing: { posts: 0.24, chord: 0.3, span: 0.9, plates: true },
     camber: [-6.5, -1.5],
@@ -96,7 +96,7 @@ const LOOKS: Record<string, DriftLook> = {
     rim: [0x9a6a35, 0.3, 0.36],
     wheel: 'spoke6',
     cage: 0xf2c230,
-    banner: 'DRIFTING01',
+    banner: 'DRIFTING',
     number: '32',
     wing: { posts: 0.2, chord: 0.28, span: 0.88, plates: true },
     camber: [-6, -1.5],
@@ -160,7 +160,7 @@ const LOOKS: Record<string, DriftLook> = {
     rim: [0xe8e8e2, 0.1, 0.45],
     wheel: 'spoke5',
     cage: 0x2fd8ff,
-    banner: 'DRIFTING01',
+    banner: 'DRIFTING',
     number: '18',
     wing: { posts: 0.2, chord: 0.26, span: 0.86, plates: true },
     camber: [-6.5, -1.5],
@@ -220,7 +220,7 @@ const LOOKS: Record<string, DriftLook> = {
     rim: [0x151618, 0.3, 0.4],
     wheel: 'spoke5',
     cage: 0xff5a2a,
-    banner: 'DRIFTING01',
+    banner: 'DRIFTING',
     number: '33',
     wing: { posts: 0.22, chord: 0.3, span: 0.9, plates: true },
     camber: [-6.5, -1.5],
@@ -279,7 +279,7 @@ const LOOKS: Record<string, DriftLook> = {
     rim: [0x9a6a35, 0.3, 0.36],
     wheel: 'spoke5',
     cage: 0xff5a2a,
-    banner: 'DRIFTING01',
+    banner: 'DRIFTING',
     number: '36',
     wing: { posts: 0.2, chord: 0.28, span: 0.88, plates: true },
     camber: [-6.5, -1.5],
@@ -300,7 +300,7 @@ const LOOKS: Record<string, DriftLook> = {
     rim: [0xe8e8e2, 0.1, 0.45],
     wheel: 'spoke8',
     cage: 0xf2c230,
-    banner: 'DRIFTING01',
+    banner: 'DRIFTING',
     number: '240',
     wing: null,
     camber: [-6, -2],
