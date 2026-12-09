@@ -146,6 +146,8 @@ async function boot(): Promise<void> {
     view: { renderer, scene, camera, farScene, render: renderFrame, cullScenery, selectCar, detail },
   };
   sim.ready = true;
+  // The first frame's time counts from here, not from the page starting to load.
+  lastFrame = performance.now();
   requestAnimationFrame(frame);
 }
 
