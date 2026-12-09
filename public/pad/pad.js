@@ -1,9 +1,11 @@
 // Drifting's controller page: Skalet's controller page sends a phone here while Drifting runs (zirbel.json
 // controls.page), as the same player in the same seat. Drifting reads keys, so every control is on or off: the left
 // thumb rocks the steering ('dpad.x', the arrow keys), the side it is on, and slides across to counter-steer; the right
-// thumb holds the GAS ('rt') at the edge and slides onto the E-BRAKE lever ('a') or the BRAKE ('lt') beside it. CAMERA
-// is 'x', RESET 'y', PAUSE 'start'. Plain ES2017 for old phones: no ?., ?? or object spread.
+// thumb rests between the GAS ('rt') at the edge and the E-BRAKE ('a') beside it at the same height, and rolls from one
+// to the other; the BRAKE ('lt') is over the e-brake. CAMERA is 'x', RESET 'y', PAUSE 'start'. The player picks the hand
+// and moves the steering and the pedals (arrange.js). Plain ES2017 for old phones: no ?., ?? or object spread.
 import { controls } from '/.skalet/controls.js';
+import { arrange } from './arrange.js';
 
 const surface = document.getElementById('surface');
 const $ = (id) => document.getElementById(id);
@@ -18,6 +20,9 @@ function lay() {
   surface.style.height = h + 'px';
   surface.classList.toggle('turned', turned);
   document.documentElement.style.fontSize = Math.min(h, w / 1.6) / 100 + 'px';
+  arranged.apply();
+}
+function measure() {
   for (const c of all) c.box = boxOf(c.el);
 }
 const onSurface = (x, y) => (turned ? { x: y, y: innerWidth - x } : { x: x, y: y });
@@ -148,6 +153,25 @@ document.addEventListener('mousemove', (e) => move('m', e.clientX, e.clientY));
 document.addEventListener('mouseup', () => up('m'));
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('blur', letGo);
+// Left- or right-handed, and the steering and pedals where the player's thumbs want them (Edit, in the top bar).
+const arranged = arrange({
+  game: 'drifting',
+  surface: surface,
+  sections: [$('rocker'), $('pedals')],
+  toSurface: onSurface,
+  button: $('top'),
+  buttonClass: 'edit',
+  words: {
+    edit: 'EDIT',
+    left: 'LEFT-HANDED',
+    right: 'RIGHT-HANDED',
+    reset: 'RESET',
+    done: 'DONE',
+    hint: 'Drag the steering and the pedals to where your thumbs want them',
+  },
+  onEdit: letGo,
+  onLaid: measure,
+});
 addEventListener('resize', lay);
 addEventListener('orientationchange', () => setTimeout(lay, 150));
 lay();

@@ -17,13 +17,15 @@
     <button id="reset" class="tab" data-id="y" type="button"><span>RESET</span></button>
     <button id="pause" class="tab" data-id="start" type="button"><span>PAUSE</span></button>
   </header>
-  <section id="rocker" aria-label="Steer: left and right">
-    <div id="left" class="side"><i></i><i></i><i></i></div>
-    <div id="right" class="side"><i></i><i></i><i></i></div>
+  <section id="rocker" data-section-name="STEERING" aria-label="Steer: left and right">
+    <div id="left" class="side" data-fixed><i></i><i></i><i></i></div>
+    <div id="right" class="side" data-fixed><i></i><i></i><i></i></div>
   </section>
-  <button id="ebrake" data-id="a" type="button"><span class="slot"><span class="grip"></span></span><span class="label">E-BRAKE</span></button>
-  <button id="brake" data-id="lt" type="button"><span class="label">BRAKE</span></button>
-  <button id="gas" data-id="rt" type="button"><span class="revs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="label">GAS</span></button>
+  <section id="pedals" data-section-name="PEDALS">
+    <button id="brake" data-id="lt" type="button"><span class="label">BRAKE</span></button>
+    <button id="ebrake" data-id="a" type="button"><span class="slot"><span class="grip"></span></span><span class="label">E-BRAKE</span></button>
+    <button id="gas" data-id="rt" type="button"><span class="revs"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="label">GAS</span></button>
+  </section>
   <div id="status" hidden><p id="status-title"></p><p id="status-text"></p></div>
 </main>
 <script type="module" src="pad.js"></script>
