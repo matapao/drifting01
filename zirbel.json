@@ -87,5 +87,100 @@
     "The wider and faster the slide, the more it scores, and the multiplier climbs while you hold it.",
     "Drive with keys, touch or a gamepad, or with your phone as the controller.",
     "Up to four drive on one screen, each in a pane of its own, and other screens can join the same drive where the host links them."
-  ]
+  ],
+  "screen": {
+    "players": 4
+  },
+  "cover": {
+    "hue": 355,
+    "focus": [
+      0.5,
+      0.55
+    ]
+  },
+  "controls": {
+    "page": "pad/index.html",
+    "keys": {
+      "left": "ArrowLeft",
+      "right": "ArrowRight",
+      "up": "ArrowUp",
+      "down": "ArrowDown",
+      "rt": "KeyW",
+      "lt": "KeyS",
+      "a": "Space",
+      "x": "KeyC",
+      "y": "KeyR",
+      "start": "KeyP"
+    },
+    "layout": {
+      "title": "DRIFTING",
+      "titleColor": "#ff4b52",
+      "top": [
+        {
+          "type": "button",
+          "id": "x",
+          "label": "CAMERA",
+          "size": "s",
+          "color": "plain"
+        },
+        {
+          "type": "button",
+          "id": "y",
+          "label": "RESET",
+          "size": "s",
+          "color": "plain"
+        },
+        {
+          "type": "button",
+          "id": "start",
+          "label": "START",
+          "size": "s",
+          "color": "plain"
+        }
+      ],
+      "left": [
+        {
+          "type": "dpad",
+          "id": "dpad",
+          "axes": "x"
+        }
+      ],
+      "center": [
+        {
+          "type": "button",
+          "id": "lt",
+          "label": "BRAKE",
+          "size": "m",
+          "color": "plain"
+        }
+      ],
+      "right": [
+        {
+          "type": "button",
+          "id": "a",
+          "label": "E-BRAKE",
+          "size": "m",
+          "color": "#c96a12"
+        },
+        {
+          "type": "button",
+          "id": "rt",
+          "label": "GAS",
+          "size": "m",
+          "color": "accent"
+        }
+      ]
+    },
+    "theme": {
+      "background": "#1d1f23",
+      "ink": "#f4f4f4",
+      "surface": "#2b2e34",
+      "accent": "#e3262e",
+      "accentText": "#ffffff",
+      "pressed": "#b81d24",
+      "good": "#4cc36a",
+      "wait": "#f2b134",
+      "bad": "#ff5a4f"
+    }
+  }
 }

@@ -3,7 +3,8 @@
 A drifting game in the browser. Pick a car in stock trim or drift styling, get it sideways, hold the slide
 and chain the points as the multiplier climbs. Keys or touch; on a phone, hold it sideways.
 
-Play it on [zirbel.app](https://zirbel.app).
+Play it on [zirbel.app](https://zirbel.app). There, phones are its controllers: `public/pad/` is the controller they
+show while the game runs (zirbel.json `controls.page`), a steering rocker, the gas, the e-brake and the brake.
 
 ## Run, build and bundle
 

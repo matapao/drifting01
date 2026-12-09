@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c0d0f">
+<title>Drifting controller</title>
+<link rel="stylesheet" href="pad.css">
+</head>
+<body>
+<main id="surface">
+  <header id="top">
+    <b id="seat"><span>P–</span></b>
+    <h1>DRIFTING</h1>
+    <button id="camera" class="tab" data-id="x" type="button"><span>CAMERA</span></button>
+    <button id="reset" class="tab" data-id="y" type="button"><span>RESET</span></button>
+    <button id="pause" class="tab" data-id="start" type="button"><span>PAUSE</span></button>
+  </header>
+  <section id="rocker" aria-label="Steer: left and right">
+    <div id="left" class="side"><i></i><i></i><i></i></div>
+    <div id="right" class="side"><i></i><i></i><i></i></div>
+  </section>
+  <button id="ebrake" data-id="a" type="button"><span class="slot"><span class="grip"></span></span><span class="label">E-BRAKE</span></button>
+  <button id="brake" data-id="lt" type="button"><span class="label">BRAKE</span></button>
+  <button id="gas" data-id="rt" type="button"><span class="revs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="label">GAS</span></button>
+  <div id="status" hidden><p id="status-title"></p><p id="status-text"></p></div>
+</main>
+<script type="module" src="pad.js"></script>
+</body>
+</html>
