@@ -1,10 +1,10 @@
-// Drifting's controller page: Skalet's controller page sends a phone here while Drifting runs (zirbel.json
+// Drifting's controller page: Zirbel's controller page sends a phone here while Drifting runs (zirbel.json
 // controls.page), as the same player in the same seat. Drifting reads keys, so every control is on or off: the left
 // thumb rocks the steering ('dpad.x', the arrow keys), the side it is on, and slides across to counter-steer; the right
 // thumb rests between the GAS ('rt') at the edge and the E-BRAKE ('a') beside it at the same height, and rolls from one
 // to the other; the BRAKE ('lt') is over the e-brake. CAMERA is 'x', RESET 'y', PAUSE 'start'. The player picks the hand
 // and moves the steering and the pedals (arrange.js). Plain ES2017 for old phones: no ?., ?? or object spread.
-import { controls } from '/.skalet/controls.js';
+import { controls } from '/.zirbel/controls.js';
 import { arrange } from './arrange.js';
 
 const surface = document.getElementById('surface');
